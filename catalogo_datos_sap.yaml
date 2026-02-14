@@ -1,0 +1,885 @@
+# Catálogo de datos SAP - PRIM Data Quality
+# Dominios: articulos, cliente, proveedor, precios
+# Uso: documentación, generación de schemas PySpark, joins para maestros
+
+convencion_tablas_delta:
+  bronze_fake: "bronze_<tabla>_fake o <tabla>_fake"
+  silver: "silver_<tabla> o tabla sin sufijo tras DQ"
+  maestro: "maestro_<dominio>"
+
+dominios:
+  articulos:
+    tablas:
+      MARA:
+        descripcion_sap: "Maestro de materiales - datos generales"
+        claves_primarias: [MATNR]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: MTART
+            tipo: string
+            descripcion: "Tipo de material"
+            nullable: true
+          - nombre: MBRSH
+            tipo: string
+            descripcion: "Rama de actividad"
+            nullable: true
+          - nombre: MATKL
+            tipo: string
+            descripcion: "Grupo de mercancías"
+            nullable: true
+          - nombre: MEINS
+            tipo: string
+            descripcion: "Unidad de medida base"
+            nullable: true
+          - nombre: LAEDA
+            tipo: date
+            descripcion: "Última modificación"
+            nullable: true
+        relaciones:
+          - tabla: MAKT
+            enlace: [MATNR]
+          - tabla: MVKE
+            enlace: [MATNR]
+          - tabla: MARC
+            enlace: [MATNR]
+          - tabla: MARD
+            enlace: [MATNR]
+          - tabla: MARM
+            enlace: [MATNR]
+          - tabla: MEAN
+            enlace: [MATNR]
+
+      MAKT:
+        descripcion_sap: "Textos de materiales"
+        claves_primarias: [MATNR, SPRAS]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: SPRAS
+            tipo: string
+            descripcion: "Idioma"
+            nullable: false
+          - nombre: MAKTX
+            tipo: string
+            descripcion: "Descripción del material"
+            nullable: true
+        relaciones:
+          - tabla: MARA
+            enlace: [MATNR]
+
+      MVKE:
+        descripcion_sap: "Datos de ventas por material"
+        claves_primarias: [MATNR, VKORG, VTWEG]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: VKORG
+            tipo: string
+            descripcion: "Organización de ventas"
+            nullable: false
+          - nombre: VTWEG
+            tipo: string
+            descripcion: "Canal de distribución"
+            nullable: false
+          - nombre: MTPOS
+            tipo: string
+            descripcion: "Grupo de artículos"
+            nullable: true
+        relaciones:
+          - tabla: MARA
+            enlace: [MATNR]
+
+      MARC:
+        descripcion_sap: "Datos de material por centro"
+        claves_primarias: [MATNR, WERKS]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: WERKS
+            tipo: string
+            descripcion: "Centro"
+            nullable: false
+          - nombre: PSTAT
+            tipo: string
+            descripcion: "Estado de mantenimiento"
+            nullable: true
+        relaciones:
+          - tabla: MARA
+            enlace: [MATNR]
+
+      MARD:
+        descripcion_sap: "Datos de material por almacén"
+        claves_primarias: [MATNR, WERKS, LGORT]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: WERKS
+            tipo: string
+            descripcion: "Centro"
+            nullable: false
+          - nombre: LGORT
+            tipo: string
+            descripcion: "Almacén"
+            nullable: false
+          - nombre: LABST
+            tipo: decimal
+            descripcion: "Stock libre utilización"
+            nullable: true
+        relaciones:
+          - tabla: MARA
+            enlace: [MATNR]
+
+      MARM:
+        descripcion_sap: "Unidades de medida por material"
+        claves_primarias: [MATNR, MEINS, UMREZ, UMREN]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: MEINS
+            tipo: string
+            descripcion: "Unidad de medida base"
+            nullable: false
+          - nombre: UMREZ
+            tipo: int
+            descripcion: "Numerador conversión"
+            nullable: true
+          - nombre: UMREN
+            tipo: int
+            descripcion: "Denominador conversión"
+            nullable: true
+          - nombre: EAN11
+            tipo: string
+            descripcion: "Código EAN/UPC"
+            nullable: true
+        relaciones:
+          - tabla: MARA
+            enlace: [MATNR]
+
+      MEAN:
+        descripcion_sap: "Números de artículo internacionales (EAN)"
+        claves_primarias: [MATNR, IDNRK, MEINS]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: IDNRK
+            tipo: string
+            descripcion: "Código EAN"
+            nullable: false
+          - nombre: MEINS
+            tipo: string
+            descripcion: "Unidad de medida"
+            nullable: false
+        relaciones:
+          - tabla: MARA
+            enlace: [MATNR]
+
+      MPOP:
+        descripcion_sap: "Parámetros de previsión por material/centro"
+        claves_primarias: [MATNR, WERKS]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: WERKS
+            tipo: string
+            descripcion: "Centro"
+            nullable: false
+          - nombre: DISPR
+            tipo: string
+            descripcion: "Indicador de planificación"
+            nullable: true
+        relaciones:
+          - tabla: MARA
+            enlace: [MATNR]
+
+      A017:
+        descripcion_sap: "Valoración de material - tipo valoración"
+        claves_primarias: [MATNR, BWKEY, BWTAR]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: BWKEY
+            tipo: string
+            descripcion: "Clave de valoración"
+            nullable: false
+          - nombre: BWTAR
+            tipo: string
+            descripcion: "Tipo de valoración"
+            nullable: false
+          - nombre: BKLAS
+            tipo: string
+            descripcion: "Clase de valoración"
+            nullable: true
+        relaciones:
+          - tabla: MARA
+            enlace: [MATNR]
+
+      A018:
+        descripcion_sap: "Valoración de material - datos por tipo"
+        claves_primarias: [MATNR, BWKEY, BWTAR]
+        columnas:
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: false
+          - nombre: BWKEY
+            tipo: string
+            descripcion: "Clave de valoración"
+            nullable: false
+          - nombre: BWTAR
+            tipo: string
+            descripcion: "Tipo de valoración"
+            nullable: false
+          - nombre: LBKUM
+            tipo: decimal
+            descripcion: "Valoración en moneda del objeto"
+            nullable: true
+        relaciones:
+          - tabla: MARA
+            enlace: [MATNR]
+
+  cliente:
+    tablas:
+      KNA1:
+        descripcion_sap: "Maestro de clientes - datos generales"
+        claves_primarias: [KUNNR]
+        columnas:
+          - nombre: KUNNR
+            tipo: string
+            descripcion: "Número de cliente"
+            nullable: false
+          - nombre: NAME1
+            tipo: string
+            descripcion: "Nombre 1"
+            nullable: true
+          - nombre: LAND1
+            tipo: string
+            descripcion: "País"
+            nullable: true
+          - nombre: PSTLZ
+            tipo: string
+            descripcion: "Código postal"
+            nullable: true
+          - nombre: STRAS
+            tipo: string
+            descripcion: "Domicilio"
+            nullable: true
+          - nombre: SMTP_ADDR
+            tipo: string
+            descripcion: "Dirección de correo"
+            nullable: true
+          - nombre: STCD1
+            tipo: string
+            descripcion: "NIF/CIF"
+            nullable: true
+          - nombre: STCD2
+            tipo: string
+            descripcion: "Identificación fiscal 2"
+            nullable: true
+          - nombre: LOEVM
+            tipo: string
+            descripcion: "Indicador borrado"
+            nullable: true
+          - nombre: NODEL
+            tipo: string
+            descripcion: "Bloqueo entrega"
+            nullable: true
+          - nombre: SPERR
+            tipo: string
+            descripcion: "Bloqueo contabilización"
+            nullable: true
+        relaciones:
+          - tabla: KNB1
+            enlace: [KUNNR]
+          - tabla: KNVV
+            enlace: [KUNNR]
+          - tabla: KNBK
+            enlace: [KUNNR]
+          - tabla: KNVP
+            enlace: [KUNNR]
+
+      KNB1:
+        descripcion_sap: "Datos de cliente por sociedad"
+        claves_primarias: [KUNNR, BUKRS]
+        columnas:
+          - nombre: KUNNR
+            tipo: string
+            descripcion: "Número de cliente"
+            nullable: false
+          - nombre: BUKRS
+            tipo: string
+            descripcion: "Sociedad"
+            nullable: false
+          - nombre: AKONT
+            tipo: string
+            descripcion: "Cuenta contable"
+            nullable: true
+          - nombre: ZTERM
+            tipo: string
+            descripcion: "Condiciones de pago"
+            nullable: true
+          - nombre: ZWELS
+            tipo: string
+            descripcion: "Formas de pago"
+            nullable: true
+          - nombre: LOEVM
+            tipo: string
+            descripcion: "Borrado sociedad"
+            nullable: true
+          - nombre: NODEL
+            tipo: string
+            descripcion: "Bloqueo sociedad"
+            nullable: true
+          - nombre: SPERR
+            tipo: string
+            descripcion: "Bloqueo contabilización"
+            nullable: true
+        relaciones:
+          - tabla: KNA1
+            enlace: [KUNNR]
+
+      KNVV:
+        descripcion_sap: "Datos de ventas del cliente"
+        claves_primarias: [KUNNR, VKORG, VTWEG, SPART]
+        columnas:
+          - nombre: KUNNR
+            tipo: string
+            descripcion: "Número de cliente"
+            nullable: false
+          - nombre: VKORG
+            tipo: string
+            descripcion: "Organización de ventas"
+            nullable: false
+          - nombre: VTWEG
+            tipo: string
+            descripcion: "Canal de distribución"
+            nullable: false
+          - nombre: SPART
+            tipo: string
+            descripcion: "Sector"
+            nullable: false
+          - nombre: WAERS
+            tipo: string
+            descripcion: "Moneda"
+            nullable: true
+          - nombre: KALKS
+            tipo: string
+            descripcion: "Esquema de cálculo"
+            nullable: true
+        relaciones:
+          - tabla: KNA1
+            enlace: [KUNNR]
+
+      KNVP:
+        descripcion_sap: "Funciones de socio del cliente"
+        claves_primarias: [KUNNR, VKORG, VTWEG, SPART, PARVW]
+        columnas:
+          - nombre: KUNNR
+            tipo: string
+            descripcion: "Número de cliente"
+            nullable: false
+          - nombre: VKORG
+            tipo: string
+            descripcion: "Organización de ventas"
+            nullable: false
+          - nombre: VTWEG
+            tipo: string
+            descripcion: "Canal de distribución"
+            nullable: false
+          - nombre: SPART
+            tipo: string
+            descripcion: "Sector"
+            nullable: false
+          - nombre: PARVW
+            tipo: string
+            descripcion: "Función del socio"
+            nullable: false
+          - nombre: PARNR
+            tipo: string
+            descripcion: "Número de socio"
+            nullable: true
+        relaciones:
+          - tabla: KNA1
+            enlace: [KUNNR]
+
+      KNVI:
+        descripcion_sap: "Retención fiscal cliente"
+        claves_primarias: [KUNNR, ALAND, MABER]
+        columnas:
+          - nombre: KUNNR
+            tipo: string
+            descripcion: "Número de cliente"
+            nullable: false
+          - nombre: ALAND
+            tipo: string
+            descripcion: "País de retención"
+            nullable: false
+          - nombre: MABER
+            tipo: string
+            descripcion: "Código tipo retención"
+            nullable: false
+          - nombre: LOEVM
+            tipo: string
+            descripcion: "Indicador borrado"
+            nullable: true
+        relaciones:
+          - tabla: KNA1
+            enlace: [KUNNR]
+
+      KNBK:
+        descripcion_sap: "Datos bancarios del cliente"
+        claves_primarias: [KUNNR, BANKS, BANKL, BANKN]
+        columnas:
+          - nombre: KUNNR
+            tipo: string
+            descripcion: "Número de cliente"
+            nullable: false
+          - nombre: IBAN
+            tipo: string
+            descripcion: "IBAN"
+            nullable: true
+          - nombre: BANKS
+            tipo: string
+            descripcion: "País del banco"
+            nullable: true
+          - nombre: BANKL
+            tipo: string
+            descripcion: "Código banco"
+            nullable: true
+          - nombre: BANKN
+            tipo: string
+            descripcion: "Número de cuenta"
+            nullable: true
+          - nombre: BKONT
+            tipo: string
+            descripcion: "Cuenta contable"
+            nullable: true
+        relaciones:
+          - tabla: KNA1
+            enlace: [KUNNR]
+
+      KNKA:
+        descripcion_sap: "Gestión de créditos del cliente"
+        claves_primarias: [KUNNR]
+        columnas:
+          - nombre: KUNNR
+            tipo: string
+            descripcion: "Número de cliente"
+            nullable: false
+          - nombre: KLIMK
+            tipo: decimal
+            descripcion: "Límite de crédito"
+            nullable: true
+          - nombre: SBGRP
+            tipo: string
+            descripcion: "Grupo de riesgo"
+            nullable: true
+        relaciones:
+          - tabla: KNA1
+            enlace: [KUNNR]
+
+  proveedor:
+    tablas:
+      LFA1:
+        descripcion_sap: "Maestro de proveedores - datos generales"
+        claves_primarias: [LIFNR]
+        columnas:
+          - nombre: LIFNR
+            tipo: string
+            descripcion: "Número de proveedor"
+            nullable: false
+          - nombre: NAME1
+            tipo: string
+            descripcion: "Nombre 1"
+            nullable: true
+          - nombre: LAND1
+            tipo: string
+            descripcion: "País"
+            nullable: true
+          - nombre: PSTLZ
+            tipo: string
+            descripcion: "Código postal"
+            nullable: true
+          - nombre: STRAS
+            tipo: string
+            descripcion: "Domicilio"
+            nullable: true
+          - nombre: SMTP_ADDR
+            tipo: string
+            descripcion: "Correo electrónico"
+            nullable: true
+          - nombre: STCD1
+            tipo: string
+            descripcion: "NIF/CIF"
+            nullable: true
+          - nombre: LOEVM
+            tipo: string
+            descripcion: "Indicador borrado"
+            nullable: true
+        relaciones:
+          - tabla: LFB1
+            enlace: [LIFNR]
+          - tabla: LFM1
+            enlace: [LIFNR]
+          - tabla: LFBK
+            enlace: [LIFNR]
+
+      LFB1:
+        descripcion_sap: "Datos de proveedor por sociedad"
+        claves_primarias: [LIFNR, BUKRS]
+        columnas:
+          - nombre: LIFNR
+            tipo: string
+            descripcion: "Número de proveedor"
+            nullable: false
+          - nombre: BUKRS
+            tipo: string
+            descripcion: "Sociedad"
+            nullable: false
+          - nombre: AKONT
+            tipo: string
+            descripcion: "Cuenta contable"
+            nullable: true
+          - nombre: ZTERM
+            tipo: string
+            descripcion: "Condiciones de pago"
+            nullable: true
+          - nombre: ZWELS
+            tipo: string
+            descripcion: "Formas de pago"
+            nullable: true
+          - nombre: LOEVM
+            tipo: string
+            descripcion: "Borrado sociedad"
+            nullable: true
+        relaciones:
+          - tabla: LFA1
+            enlace: [LIFNR]
+
+      LFM1:
+        descripcion_sap: "Datos de compras del proveedor"
+        claves_primarias: [LIFNR, EKORG, WERKS]
+        columnas:
+          - nombre: LIFNR
+            tipo: string
+            descripcion: "Número de proveedor"
+            nullable: false
+          - nombre: EKORG
+            tipo: string
+            descripcion: "Organización de compras"
+            nullable: false
+          - nombre: WERKS
+            tipo: string
+            descripcion: "Centro"
+            nullable: false
+          - nombre: EKGRP
+            tipo: string
+            descripcion: "Grupo de compradores"
+            nullable: true
+        relaciones:
+          - tabla: LFA1
+            enlace: [LIFNR]
+
+      LFBK:
+        descripcion_sap: "Datos bancarios del proveedor"
+        claves_primarias: [LIFNR, BANKS, BANKL, BANKN]
+        columnas:
+          - nombre: LIFNR
+            tipo: string
+            descripcion: "Número de proveedor"
+            nullable: false
+          - nombre: BANKS
+            tipo: string
+            descripcion: "País del banco"
+            nullable: false
+          - nombre: BANKL
+            tipo: string
+            descripcion: "Código banco"
+            nullable: false
+          - nombre: BANKN
+            tipo: string
+            descripcion: "Número de cuenta"
+            nullable: false
+          - nombre: IBAN
+            tipo: string
+            descripcion: "IBAN"
+            nullable: true
+          - nombre: BKONT
+            tipo: string
+            descripcion: "Cuenta contable"
+            nullable: true
+        relaciones:
+          - tabla: LFA1
+            enlace: [LIFNR]
+
+      LFC1:
+        descripcion_sap: "Retención fiscal proveedor"
+        claves_primarias: [LIFNR, ALAND, MABER]
+        columnas:
+          - nombre: LIFNR
+            tipo: string
+            descripcion: "Número de proveedor"
+            nullable: false
+          - nombre: ALAND
+            tipo: string
+            descripcion: "País de retención"
+            nullable: false
+          - nombre: MABER
+            tipo: string
+            descripcion: "Código tipo retención"
+            nullable: false
+          - nombre: LOEVM
+            tipo: string
+            descripcion: "Indicador borrado"
+            nullable: true
+        relaciones:
+          - tabla: LFA1
+            enlace: [LIFNR]
+
+  precios:
+    tablas:
+      EINA:
+        descripcion_sap: "Registro de información de compras - datos generales"
+        claves_primarias: [INFNR]
+        columnas:
+          - nombre: INFNR
+            tipo: string
+            descripcion: "Número de registro de información"
+            nullable: false
+          - nombre: LIFNR
+            tipo: string
+            descripcion: "Número de proveedor"
+            nullable: true
+          - nombre: MATNR
+            tipo: string
+            descripcion: "Número de material"
+            nullable: true
+          - nombre: IDATF
+            tipo: date
+            descripcion: "Fecha de validez inicio"
+            nullable: true
+          - nombre: IDATT
+            tipo: date
+            descripcion: "Fecha de validez fin"
+            nullable: true
+        relaciones:
+          - tabla: EINE
+            enlace: [INFNR]
+          - tabla: LFA1
+            enlace: [LIFNR]
+          - tabla: MARA
+            enlace: [MATNR]
+
+      EINE:
+        descripcion_sap: "Registro de información de compras - datos por organización"
+        claves_primarias: [INFNR, EKORG, ESOKZ]
+        columnas:
+          - nombre: INFNR
+            tipo: string
+            descripcion: "Número de registro de información"
+            nullable: false
+          - nombre: EKORG
+            tipo: string
+            descripcion: "Organización de compras"
+            nullable: false
+          - nombre: ESOKZ
+            tipo: string
+            descripcion: "Indicador subregistro"
+            nullable: false
+          - nombre: NETPR
+            tipo: decimal
+            descripcion: "Precio neto"
+            nullable: true
+          - nombre: WAERS
+            tipo: string
+            descripcion: "Moneda"
+            nullable: true
+        relaciones:
+          - tabla: EINA
+            enlace: [INFNR]
+          - tabla: KONP
+            enlace: [INFNR]
+
+      KONP:
+        descripcion_sap: "Condiciones de registro de información (precios)"
+        claves_primarias: [KNUMV, KPOSN, STUNR, ZAEHK]
+        columnas:
+          - nombre: KNUMV
+            tipo: string
+            descripcion: "Número de documento de condiciones"
+            nullable: false
+          - nombre: KPOSN
+            tipo: string
+            descripcion: "Posición de condición"
+            nullable: false
+          - nombre: STUNR
+            tipo: int
+            descripcion: "Número de nivel"
+            nullable: false
+          - nombre: ZAEHK
+            tipo: int
+            descripcion: "Contador"
+            nullable: false
+          - nombre: KSCHL
+            tipo: string
+            descripcion: "Clase de condición"
+            nullable: true
+          - nombre: KBETR
+            tipo: decimal
+            descripcion: "Importe de condición"
+            nullable: true
+          - nombre: WAERS
+            tipo: string
+            descripcion: "Moneda"
+            nullable: true
+          - nombre: KMEIN
+            tipo: string
+            descripcion: "Unidad de medida condición"
+            nullable: true
+        relaciones: []
+
+maestros:
+  maestro_cliente:
+    tabla_salida: maestro_cliente
+    tablas_origen: [KNA1, KNB1, KNVV, KNBK, KNVP, KNVI, KNKA]
+    join_principal: "KNA1 left join KNB1 on KNA1.KUNNR=KNB1.KUNNR left join KNVV on KNA1.KUNNR=KNVV.KUNNR left join KNBK on KNA1.KUNNR=KNBK.KUNNR (opcional KNVP, KNVI, KNKA)"
+    pk_maestro: KUNNR
+  maestro_proveedor:
+    tabla_salida: maestro_proveedor
+    tablas_origen: [LFA1, LFB1, LFM1, LFBK, LFC1]
+    join_principal: "LFA1 left join LFB1 on LFA1.LIFNR=LFB1.LIFNR left join LFM1 on LFA1.LIFNR=LFM1.LIFNR left join LFBK on LFA1.LIFNR=LFBK.LIFNR"
+    pk_maestro: LIFNR
+  maestro_articulos:
+    tabla_salida: maestro_articulos
+    tablas_origen: [MARA, MAKT, MVKE, MARC, MARD, MARM, MEAN, MPOP, A017, A018]
+    join_principal: "MARA left join MAKT on MARA.MATNR=MAKT.MATNR left join MVKE on MARA.MATNR=MVKE.MATNR left join MARC on MARA.MATNR=MARC.MATNR (opcional MARD, MARM, MEAN)"
+    pk_maestro: MATNR
+  maestro_precios:
+    tabla_salida: maestro_precios
+    tablas_origen: [EINA, EINE, KONP]
+    join_principal: "EINA left join EINE on EINA.INFNR=EINE.INFNR; KONP se enlaza por documento de condiciones si existe relación con EINE"
+    pk_maestro: INFNR
+
+# Catálogo de tipos de error (IdError en fake_fact_errores)
+tipos_error:
+  1: "Nulo"
+  2: "Formato inválido"
+  3: "Bloqueado/borrado"
+  4: "Duplicado"
+  5: "Valor no permitido"
+  6: "Numérico inválido"
+
+# Catálogo de reglas DQ por maestro. El notebook dq_maestros_fake_fact_errores las lee y aplica.
+reglas_dq:
+  cliente:
+    - tipo: nulo
+      columna: LAND1
+      descripcion: "País nulo"
+    - tipo: nulo
+      columna: PSTLZ
+      descripcion: "Código postal nulo"
+    - tipo: nulo
+      columna: SMTP_ADDR
+      descripcion: "Email nulo"
+    - tipo: nulo
+      columna: ZTERM
+      descripcion: "Condición de pago nula"
+    - tipo: nulo
+      columna: IBAN
+      descripcion: "IBAN nulo"
+    - tipo: formato
+      columna: SMTP_ADDR
+      formato_nombre: email
+      descripcion: "Formato de email inválido"
+    - tipo: formato
+      columna: IBAN
+      formato_nombre: iban
+      descripcion: "Formato de IBAN inválido"
+    - tipo: valor_no_permitido
+      columna: ZWELS
+      regex_permitido: "^[BC]*$"
+      descripcion: "Valor de vía de pago no permitido"
+    - tipo: duplicado
+      columna: STCD1
+      descripcion: "NIF duplicado en distintos clientes"
+  proveedor:
+    - tipo: nulo
+      columna: LAND1
+      descripcion: "País nulo"
+    - tipo: nulo
+      columna: PSTLZ
+      descripcion: "Código postal nulo"
+    - tipo: nulo
+      columna: SMTP_ADDR
+      descripcion: "Email nulo"
+    - tipo: nulo
+      columna: ZTERM
+      descripcion: "Condición de pago nula"
+    - tipo: nulo
+      columna: EKGRP
+      descripcion: "Grupo de compradores nulo"
+    - tipo: nulo
+      columna: IBAN
+      descripcion: "IBAN nulo"
+    - tipo: formato
+      columna: SMTP_ADDR
+      formato_nombre: email
+      descripcion: "Formato de email inválido"
+    - tipo: formato
+      columna: IBAN
+      formato_nombre: iban
+      descripcion: "Formato de IBAN inválido"
+  articulos:
+    - tipo: nulo
+      columna: MATKL
+      descripcion: "Grupo de mercancías nulo"
+    - tipo: nulo
+      columna: MEINS
+      descripcion: "Unidad de medida base nula"
+    - tipo: nulo
+      columna: MAKTX
+      descripcion: "Descripción material nula"
+    - tipo: nulo
+      columna: MTPOS
+      descripcion: "Grupo de artículos nulo"
+    - tipo: nulo
+      columna: PSTAT
+      descripcion: "Estado de mantenimiento nulo"
+  precios:
+    - tipo: nulo
+      columna: LIFNR
+      descripcion: "Proveedor nulo"
+    - tipo: nulo
+      columna: MATNR
+      descripcion: "Material nulo"
+    - tipo: nulo
+      columna: IDATT
+      descripcion: "Fecha fin vigencia nula"
+    - tipo: nulo
+      columna: NETPR
+      descripcion: "Precio neto nulo"
+    - tipo: nulo
+      columna: WAERS
+      descripcion: "Moneda nula"
+    - tipo: numerico
+      columna: NETPR
+      condicion: no_negativo
+      descripcion: "Precio neto negativo"
