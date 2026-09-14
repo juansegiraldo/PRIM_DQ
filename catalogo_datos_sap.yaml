@@ -786,6 +786,56 @@ tipos_error:
   4: "Duplicado"
   5: "Valor no permitido"
   6: "Numérico inválido"
+  14: "Coherencia fechas vigencia"
+  15: "Valor no encontrado en catálogo"
+
+# Listas permitidas para reglas referenciales (NB_TRNSF_CheckValorEnCatalogo_v2).
+# Origen de verdad para LAND1, WAERS, ZTERM, MEINS, PSTAT.
+catalogos_referencia:
+  paises_iso:
+    - ES
+    - PT
+    - DE
+    - FR
+    - IT
+    - GB
+    - UK
+    - NL
+    - BE
+    - AT
+    - CH
+    - PL
+    - MX
+    - AR
+    - CL
+    - CO
+    - BR
+    - US
+  monedas_iso:
+    - EUR
+    - USD
+    - GBP
+    - CHF
+    - MXN
+    - ARS
+    - CLP
+    - COP
+    - BRL
+    - PEN
+  unidades_medida:
+    - ST
+    - KGM
+    - L
+    - M
+    - KG
+    - G
+    - ML
+    - PC
+    - CS
+    - EA
+  estados_mantenimiento:
+    - ""
+    - K
 
 # Catálogo de reglas DQ por maestro. El notebook dq_maestros_fake_fact_errores las lee y aplica.
 reglas_dq:
@@ -883,3 +933,79 @@ reglas_dq:
       columna: NETPR
       condicion: no_negativo
       descripcion: "Precio neto negativo"
+
+# Reglas v2 explícitas para config.sap_in_v2 (NB_SETUP_ConfigReglas_v2).
+# Lista opcional: cada elemento puede tener id_error, schema, table, column, PKs, linea.
+# column puede ser lista [col1, col2] para reglas cross-column (formato_por_pais).
+#
+# Reglas avanzadas (por contexto semántico):
+# - id 10: código postal válido para el país (codigo_postal + pais)
+# - id 14: coherencia fechas vigencia (fecha_validez_inicio <= fecha_validez_fin)
+# - id 9:  formato NIF/CIF según país (nif_cif + pais)
+# - id 15: valor en catálogo (pais, moneda, unidad_medida_base, estado_mantenimiento)
+# - id 8:  IBAN + coherencia con BANKS o con pais (CheckIban_v2)
+reglas_dq_v2:
+  # Código postal válido para el país (formato por LAND1) - NB_TRNSF_CheckPostalcode_v2
+  - id_error: 10
+    schema: dbo
+    table: Maestro_Clientes_v2
+    column: ["codigo_postal", "pais"]
+    PKs: ["numero_cliente"]
+    linea: "Código postal con formato inválido para el país"
+  - id_error: 10
+    schema: dbo
+    table: Maestro_Proveedores_v2
+    column: ["codigo_postal", "pais"]
+    PKs: ["numero_proveedor"]
+    linea: "Código postal con formato inválido para el país"
+  # Coherencia fecha inicio <= fecha fin vigencia (precios) - NB_TRNSF_CheckRangoFechas_v2
+  - id_error: 14
+    schema: dbo
+    table: Maestro_precios_v2
+    column: ["fecha_validez_inicio", "fecha_validez_fin"]
+    PKs: ["id_maestro_precio"]
+    linea: "Fecha inicio vigencia mayor que fecha fin"
+  # NIF/CIF con formato según país (ES, PT, etc.) - NB_TRNSF_CheckNifFormat_v2
+  - id_error: 9
+    schema: dbo
+    table: Maestro_Clientes_v2
+    column: ["nif_cif", "pais"]
+    PKs: ["numero_cliente"]
+    linea: "Formato NIF/CIF inválido para el país"
+  - id_error: 9
+    schema: dbo
+    table: Maestro_Proveedores_v2
+    column: ["nif_cif", "pais"]
+    PKs: ["numero_proveedor"]
+    linea: "Formato NIF/CIF inválido para el país"
+  # Valor en catálogo (pais, moneda, unidad_medida, estado_mantenimiento) - NB_TRNSF_CheckValorEnCatalogo_v2
+  - id_error: 15
+    schema: dbo
+    table: Maestro_Clientes_v2
+    column: pais
+    PKs: ["numero_cliente"]
+    linea: "País no válido (ISO 3166-1)"
+  - id_error: 15
+    schema: dbo
+    table: Maestro_Proveedores_v2
+    column: pais
+    PKs: ["numero_proveedor"]
+    linea: "País no válido (ISO 3166-1)"
+  - id_error: 15
+    schema: dbo
+    table: Maestro_precios_v2
+    column: moneda
+    PKs: ["id_maestro_precio"]
+    linea: "Moneda no válida (ISO 4217)"
+  - id_error: 15
+    schema: dbo
+    table: Maestro_articulos_v2
+    column: unidad_medida_base
+    PKs: ["numero_material"]
+    linea: "Unidad de medida no válida"
+  - id_error: 15
+    schema: dbo
+    table: Maestro_articulos_v2
+    column: estado_mantenimiento
+    PKs: ["numero_material"]
+    linea: "Estado de mantenimiento no permitido"

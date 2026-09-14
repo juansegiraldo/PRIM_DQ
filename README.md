@@ -54,8 +54,17 @@ Para que el catálogo (`catalogo_datos_sap.yaml`) se lea en Fabric:
 
 El notebook `dq_maestros_fake_fact_errores.ipynb` intenta cargar el catálogo desde la ruta del Lakehouse y, si falla, desde la ruta local (desarrollo). Ver [docs/PIPELINES_FABRIC.md](docs/PIPELINES_FABRIC.md) para el orden de ejecución en el pipeline.
 
-### DQ existentes
+### Flujo v2 (facterrors_v2 y config.sap_in_v2)
 
-- **dq_maestros_fake_fact_errores.ipynb** – Aplica las reglas del catálogo sobre cada maestro y escribe todos los errores en `fake_fact_errores`.
-- **FakeData_ARB (1).ipynb** – Fakes cliente (KNA1, KNB1, KNBK) y reglas de calidad (email).
-- **dqp_principal_dq_notebook_silver_check-nulls (1).ipynb** – Regla de nulos parametrizada y FactErrors.
+- **NB_SETUP_ConfigReglas_v2.ipynb** – Lee el YAML y escribe la tabla **config.sap_in_v2** (lista de reglas por Id_error, schema, table, column, PKs, linea).
+- **NB_JOIN_Maestros_v2.ipynb** – Bronze → Silver: Maestro_Clientes_v2, Maestro_Proveedores_v2, Maestro_articulos_v2, Maestro_precios_v2.
+- **NB_TRNSF_CheckNulls_v2.ipynb**, **NB_TRNSF_CheckCondicionesPago_v2.ipynb**, **NB_TRNSF_CheckIban_v2.ipynb**, **NB_TRNSF_CheckNifFormat_v2.ipynb**, **NB_TRNSF_CheckEmails_v2.ipynb**, **NB_TRNSF_CheckPostalcode_v2.ipynb**, **NB_TRNSF_CheckNumeroBanco_v2.ipynb**, **NB_TRNSF_CheckDuplicadosLiteral_v2.ipynb**, **NB_TRNSF_CheckMetodoPago_v2.ipynb** – Cada uno lee de config.sap_in_v2 y escribe en **facterrors_v2** (Gold).
+- **NB_SETUP_DimTipoError.ipynb** – Crea dim_tipo_error en Gold. **NB_GOLD_CopiarMaestros_v2.ipynb** – Opcional: copia maestros v2 de Silver a Gold.
+
+Orden de ejecución y modelo semántico: ver [docs/PIPELINES_FABRIC.md](docs/PIPELINES_FABRIC.md) y [docs/MODELO_SEMANTICO_POWERBI.md](docs/MODELO_SEMANTICO_POWERBI.md).
+
+### DQ existentes (legacy)
+
+- **dq_maestros_fake_fact_errores.ipynb** – Aplica las reglas del catálogo sobre cada maestro y escribe en `fake_fact_errores`.
+- **FakeData_ARB (1).ipynb** – Fakes cliente y reglas de calidad (email).
+- **dqp_principal_dq_notebook_silver_check-*** – Reglas por columna (origen de los NB_TRNSF_*_v2).

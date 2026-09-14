@@ -1,0 +1,191 @@
+create or replace view DWH_CORPORATIVO.GOLD.G_ORSIDI_FINANCE(
+	LEDGER,
+	COMPANY,
+	FISCAL_YEAR,
+	REFERENCE_DOCUMENT,
+	COST_CENTER,
+	PROFIT_CENTER,
+	TRADING_PARTNER,
+	LOCAL_CURRENCY_AMOUNT,
+	COMPANY_CURRENCY_AMOUNT,
+	PERIOD,
+	PERIODYEAR,
+	POSTING_DATE,
+	DOCUMENT_DATE,
+	DOCUMENT_TYPE,
+	DOCUMENT_TYPE_DESC,
+	LOCAL_CHART_OF_ACCOUNTS,
+	LOCAL_ACCOUNT,
+	LOCAL_ACCOUNT_DESC,
+	LOCAL_ACCOUNT_TYPE,
+	COMPANY_CHART_OF_ACCOUNTS,
+	COMPANY_ACCOUNT,
+	COMPANY_ACCOUNT_4D,
+	COMPANY_ACCOUNT_DESC,
+	COMPANY_ACCOUNT_TYPE,
+	SALES_ORDER,
+	SALES_ORDER_POSITION,
+	ITEM,
+	PROVIDER,
+	CLIENT,
+	COMPANY_CLIENT,
+	USERNAME
+) as
+
+SELECT
+
+//Ledger
+    ACDOCA.RLDNR as Ledger,
+
+//Company
+    ACDOCA.RBUKRS as Company,
+
+//Fiscal_Year
+    ACDOCA.GJAHR::integer as Fiscal_Year,
+
+//Reference_Document
+    ACDOCA.AWREF as Reference_Document,
+
+//Cost_Center
+    ACDOCA.RCNTR as Cost_Center,
+
+//Profit_Center
+    ACDOCA.PRCTR as Profit_Center,
+
+//Trading_Partner
+    ACDOCA.RASSC as Trading_Partner,
+
+//Local_Currency_Amount
+    ACDOCA.HSL::float as Local_Currency_Amount,
+
+//Company_Currency_Amount
+        CASE when ACDOCA.RWCUR = 'EUR'
+            then ACDOCA.HSL::float
+            //then ACDOCA.HSL::Number(16,2)
+        when TCURR.UKURS IS NOT NULL and ACDOCA.RWCUR != 'EUR' and acdoca.poper != '000' and acdoca.hsl is not null
+            then (ACDOCA.HSL * TCURR.UKURS)::float
+            //then (ACDOCA.HSL * TCURR.UKURS)::Number(16,2)
+        when acdoca.poper = '000' and acdoca.vsl='0.00'
+            then (acdoca.hsl * tcurr_c.ukurs)::float
+        when acdoca.poper = '000'
+            then (ACDOCA.VSL)::float
+            //then (ACDOCA.HSL * TCURR_C.UKURS)::Number(16,2)
+        else 999999999::float END as Company_Currency_Amount,
+        //else 0::Number(16,0) END as Company_Currency_Amount,
+    
+//Period
+    ACDOCA.POPER::integer as Period,
+
+//PeriodYear
+    ACDOCA.FISCYEARPER as PeriodYear,
+
+//Posting_Date
+        CASE when ACDOCA.BUDAT in ('00000000')
+            then to_date('1900-01-01')
+        else date(ACDOCA.BUDAT,'YYYYMMDD') END as Posting_Date,
+
+//Document_Date
+    ACDOCA.BLDAT as Document_Date,
+
+//Document_Type
+    ACDOCA.BLART as Document_Type,
+
+//Document_Type_Desc
+    T003T.LTEXT as Document_Type_Desc,
+
+//Local_Chart_Of_Accounts
+    ACDOCA.KTOPL as Local_Chart_Of_Accounts,
+
+//Local_Account
+    ACDOCA.RACCT as Local_Account,
+    
+//Local_Account_Desc
+    SKAT_LA.TXT50 as Local_Account_Desc,
+
+//Local_Account_Type
+    CASE when ska1_la.xbilk= 'X'
+        then 'B/S'
+    else 'P&L' END as Local_Account_Type,
+    
+//Company_Chart_Of_Accounts
+    ACDOCA.KTOP2 as Company_Chart_Of_Accounts,
+
+//Company_Account
+    iff (acdoca.lokkt is null, skb1.altkt, acdoca.lokkt) as Company_Account,
+    //ACDOCA.LOKKT as Company_Account,
+
+//Company_Account_4d
+    substr(ACDOCA.LOKKT, 0,4) as Company_Account_4d,
+
+//Company_Account_Desc
+    SKAT_CA.TXT50 as Company_Account_Desc,
+
+//Company_Account_Type
+        CASE when ska1_ca.xbilk= 'X'
+                then 'B/S'
+            when acdoca.lokkt is null
+                //then null
+                then iff(ska1_la.xbilk='X','B/S','P/L')
+            else 'P&L' END as Company_Account_Type,
+
+ //Sales_Order
+    ACDOCA.KDAUF as Sales_Order,
+
+//Sales_Order_Position
+    ACDOCA.KDPOS as Sales_Order_Position,
+
+//Item
+    ACDOCA.MATNR as Item,
+
+//Provider
+    ACDOCA.LIFNR as Provider,
+
+//Client
+    ACDOCA.KUNNR as Client, 
+
+//Company_Client
+    concat(ACDOCA.RBUKRS,ACDOCA.KUNNR) as Company_Client,
+
+//UserName
+    acdoca.usnam as UserName
+        
+    
+FROM BRONZE.ACDOCA ACDOCA   
+
+LEFT JOIN GOLD.G_TIPOS_CAMBIO TCURR
+    ON(ACDOCA.RWCUR = TCURR.FCURR
+        AND TCURR.TCURR= 'EUR'
+        AND ACDOCA.BUDAT = TCURR.GDATU)
+
+LEFT JOIN GOLD.G_TIPOS_CAMBIO TCURR_C
+    ON(ACDOCA.RWCUR = TCURR_C.FCURR
+        AND TCURR_C.TCURR= 'EUR'
+        AND concat(ACDOCA.gjahr,'0101') = TCURR_C.GDATU)
+
+LEFT JOIN BRONZE.T003T T003T
+    ON(ACDOCA.BLART = T003T.BLART
+        AND T003T.SPRAS = 'E')
+
+Left join bronze.skat SKAT_LA
+    on(acdoca.racct = skat_la.saknr
+        and acdoca.ktopl = skat_la.ktopl
+        and skat_la.spras= 'S')
+
+Left join bronze.skat SKAT_CA
+    on(acdoca.lokkt = skat_ca.saknr
+        and acdoca.ktop2 = skat_ca.ktopl
+        and skat_ca.spras= 'S')
+
+left join bronze.ska1 ska1_la
+    on (acdoca.ktopl = ska1_la.ktopl
+        and acdoca.racct = ska1_la.saknr)
+
+left join bronze.ska1 ska1_ca
+    on (acdoca.ktop2 = ska1_ca.ktopl
+        and acdoca.lokkt = ska1_ca.saknr)
+
+left join bronze.skb1 skb1
+    on (acdoca.racct = skb1.saknr
+        and acdoca.rbukrs = skb1.bukrs)
+
+;

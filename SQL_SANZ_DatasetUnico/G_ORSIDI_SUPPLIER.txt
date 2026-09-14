@@ -1,0 +1,36 @@
+create or replace view DWH_CORPORATIVO.GOLD.G_ORSIDI_SUPPLIER(
+	SUPPLIER,
+	SUPPLIER_NAME,
+	COUNTRY,
+	CITY,
+	POSTAL_CODE,
+	STREET,
+	TAX_ID
+) as
+SELECT
+
+//Supplier
+    LFA1.LIFNR as Supplier,
+
+//Supplier name
+    LFA1.name1 as Supplier_Name,
+
+//Contry
+    LFA1.land1 as Country,
+    
+//City
+    LFA1.ort01 as City,
+
+//Postal code
+    LFA1.pstlz as Postal_Code,
+
+//Street
+    LFA1.stras as Street,
+
+//Tax ID
+    LFA1.stcd1 as Tax_ID
+
+FROM BRONZE.LFA1
+
+
+;

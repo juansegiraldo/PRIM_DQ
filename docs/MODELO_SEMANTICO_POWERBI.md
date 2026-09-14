@@ -1,8 +1,37 @@
 # Modelo semántico en Fabric para Power BI
 
-Pasos para crear un **modelo semántico** en Microsoft Fabric que use las tablas del Lakehouse (maestros y `fake_fact_errores`) con relaciones ya definidas, de modo que en Power BI solo tengas que conectarte al dataset sin recrear relaciones.
+Pasos para crear un **modelo semántico** en Microsoft Fabric que use las tablas del Lakehouse (maestros y tabla de hechos de errores) con relaciones ya definidas, de modo que en Power BI solo tengas que conectarte al dataset sin recrear relaciones.
 
-## Tablas a incluir en el modelo
+Hay dos flujos posibles: **legacy** (fake_fact_errores + maestros sin sufijo) y **v2** (facterrors_v2 + maestros _v2 + dim_tipo_error en Gold).
+
+---
+
+## Flujo v2 (recomendado): facterrors_v2 en Gold
+
+### Tablas a incluir en el modelo (Gold)
+
+- **facterrors_v2** (hecho): Table, Column, IDCampos, PKRow, **IdMaestro**, IdError, TSRead, IdPipelineExecution, Linea. Producida por los notebooks NB_TRNSF_*_v2.
+- **dim_tipo_error** (dimensión): IdError, DescripcionError. Crear con `NB_SETUP_DimTipoError.ipynb` en Gold.
+- **Maestro_Clientes_v2**: clave id_maestro_cliente (o numero_cliente). En Silver o copiada a Gold con `NB_GOLD_CopiarMaestros_v2.ipynb`.
+- **Maestro_Proveedores_v2**: clave id_maestro_proveedor (o numero_proveedor).
+- **Maestro_articulos_v2**: clave id_maestro_articulo (o numero_material).
+- **Maestro_precios_v2**: clave id_maestro_precio (o numero_registro_informacion).
+
+### Relaciones (v2)
+
+1. **facterrors_v2[IdError] → dim_tipo_error[IdError]** – Cardinalidad \*:1, filtro desde fact.
+2. **facterrors_v2[IdMaestro] → Maestro_Clientes_v2[id_maestro_cliente]** – Para filas donde Table = Maestro_Clientes_v2 (relación inactiva si hay varias).
+3. **facterrors_v2[IdMaestro] → Maestro_Proveedores_v2[id_maestro_proveedor]** – Análogo.
+4. **facterrors_v2[IdMaestro] → Maestro_articulos_v2[id_maestro_articulo]** – Análogo.
+5. **facterrors_v2[IdMaestro] → Maestro_precios_v2[id_maestro_precio]** – Análogo.
+
+En Power BI: marcar como activa la relación con dim_tipo_error; usar USERELATIONSHIP o relaciones inactivas para filtrar por maestro según el informe.
+
+---
+
+## Flujo legacy: fake_fact_errores
+
+### Tablas a incluir en el modelo
 
 - **fake_fact_errores** (hecho): Maestro, Table, Column, PKRow, TSRead, IdError, DescripcionError, IdPipelineExecution.
 - **dim_tipo_error** (dimensión): IdError, DescripcionError. Crear desde el catálogo con el notebook `setup_dim_tipo_error.ipynb` o manualmente.
@@ -50,4 +79,5 @@ En Power BI, si se definen varias relaciones entre la misma fact y distintas dim
 
 ## Dimensión dim_tipo_error
 
-Si la tabla `dim_tipo_error` no existe en el Lakehouse, ejecutar el notebook **`setup_dim_tipo_error.ipynb`**, que la crea a partir de la sección `tipos_error` del catálogo (IdError, DescripcionError). Ejecutar después de que el catálogo esté disponible en el Lakehouse (por ejemplo tras `setup_catalogo_lakehouse.ipynb`).
+- **Flujo v2:** Ejecutar **`NB_SETUP_DimTipoError.ipynb`**, que escribe `dim_tipo_error` en el Lakehouse **Gold** (IdError, DescripcionError). El catálogo debe estar en Lakehouse Files o local.
+- **Flujo legacy:** Ejecutar **`setup_dim_tipo_error.ipynb`** (en Old o la versión que escribe en el lakehouse por defecto). Ejecutar después de que el catálogo esté disponible (por ejemplo tras `setup_catalogo_lakehouse.ipynb`).

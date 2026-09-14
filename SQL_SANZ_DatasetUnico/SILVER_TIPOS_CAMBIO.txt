@@ -1,0 +1,60 @@
+CREATE OR REPLACE PROCEDURE DWH_CORPORATIVO.SILVER.SILVER_TIPOS_CAMBIO()
+RETURNS VARCHAR(16777216)
+LANGUAGE SCALA
+RUNTIME_VERSION = '2.12'
+PACKAGES = ('com.snowflake:snowpark:1.7.0')
+HANDLER = 'Main.SILVER_TIPOS_CAMBIO'
+EXECUTE AS OWNER
+AS '
+import com.snowflake.snowpark._
+import com.snowflake.snowpark.functions._
+import com.snowflake.snowpark.types.{IntegerType, StringType}
+
+object Main {
+  def main(args: Array[String]): Unit = {
+    val configs = Map(
+      "URL" -> "https://zq33159.west-europe.azure.snowflakecomputing.com:443",
+      "USER" -> "gorsidiadm",
+      "PASSWORD" -> "G0rsidi2022!",
+      "ROLE" -> "ACCOUNTADMIN",
+      "WAREHOUSE" -> "COMPUTE_WH",
+      "DB" -> "DWH_CORPORATIVO",
+      "SCHEMA" -> "BRONZE"
+    )
+
+    // Generamos la sesión
+    val session = Session.builder.configs(configs).create
+    }
+
+    def SILVER_TIPOS_CAMBIO(session: Session): String = {
+    
+    //TIPO CAMBIO
+    val dfTCURR = session.table("SILVER.FULL_S_TCURR")
+
+    val dfTipoCambio = dfTCURR
+      .withColumn("UKURS", col("UKURS"))
+      .filter(col("KURST") === "C")
+      .withColumn("UKURS_Copy_Caracater", substring(col("UKURS"),
+        lit("0"), lit("1")))
+      .withColumn("UKURS", abs(col("UKURS")))
+
+    val select = dfTipoCambio.select(
+      dfTipoCambio("MANDT"),
+      dfTipoCambio("KURST"),
+      dfTipoCambio("FCURR"),
+      dfTipoCambio("TCURR"),
+      dfTipoCambio("GDATU"),
+      dfTipoCambio("UKURS"),
+      dfTipoCambio("FFACT"),
+      dfTipoCambio("TFACT"),
+      dfTipoCambio("KEY_LOCAL"),
+      dfTipoCambio("KEY_GLOBAL")
+    )
+
+    select.write.mode(SaveMode.Append).saveAsTable("DWH_CORPORATIVO.SILVER.S_TIPOS_CAMBIO")
+
+    return "Success!"
+  }
+}
+
+';

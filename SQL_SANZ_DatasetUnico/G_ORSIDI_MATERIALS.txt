@@ -1,0 +1,72 @@
+create or replace view DWH_CORPORATIVO.GOLD.G_ORSIDI_MATERIALS(
+	MATERIAL,
+	DESCRIPCION,
+	CENTRO,
+	T_APROVISIONAMIENTO,
+	T_COSTE,
+	COSTE_PRODUCTO,
+	DIVISA,
+	PRECIO_ANTERIOR,
+	FECHA_ULTIMO_CAMBIO,
+	PROV_HABITUAL,
+	PROV_HABITUAL_NOMBRE,
+	PRECIO_AC
+) as
+SELECT
+
+//Material
+    MARC.MATNR as Material,
+
+//Descripción
+    makt.maktx as Descripcion,
+
+//Centro
+    marc.werks as Centro,
+
+//Tipo de aprovisionamiento
+    marc.beskz as T_Aprovisionamiento,
+
+//Tipo de coste
+    mbew.vprsv as T_Coste,
+
+//Coste del producto
+    case when mbew.vprsv= 'V'
+            then mbew.verpr
+        when mbew.vprsv= 'S'
+            then mbew.stprs
+        else 'error' end as Coste_Producto,
+
+//Divisa
+    'EUR' as Divisa, //Pendiente de ver qué hacer con esto, si se toma el de la sociedad o hay que tirar de los movimientos 101
+
+//Precio antior
+    mbew.stprv as Precio_Anterior,
+
+//Fecha último cambio de coste
+    mbew.laepr as Fecha_Ultimo_Cambio,
+
+//Proveedor habitual (número)
+    iff(einae.p_habitual='X', einae.proveedor, null) as Prov_Habitual,
+
+//Proveedor habitual (nombre)
+    iff(einae.p_habitual='X', lfa1.name1, null) as Prov_Habitual_Nombre,
+
+//Precio del acuerdo comercial
+    einae.coste as Precio_AC
+
+FROM BRONZE.MARC marc
+
+LEFT JOIN (select * from bronze.makt where spras= 'S') makt
+    ON marc.matnr = makt.matnr
+
+LEFT JOIN bronze.mbew mbew
+    on (marc.matnr = mbew.matnr
+        and marc.werks = mbew.bwkey)
+
+LEFT JOIN (select * from gold.g_orsidi_einae where tipo_mat= 'F') einae
+    on (marc.matnr = einae.material
+        and marc.werks = einae.sociedad)
+
+LEFT JOIN bronze.lfa1 lfa1
+    on einae.proveedor = lfa1.lifnr
+;

@@ -1,0 +1,189 @@
+create or replace view DWH_CORPORATIVO.GOLD.G_ORSIDI_INVOICES(
+	INVOICE_NUMBER,
+	INVOICE_CLASS,
+	INVOICE_CLASS_DESCRIPTION,
+	CLIENT,
+	COMPANY_CLIENT,
+	ITEM,
+	INVOICE_DATE,
+	UNITS,
+	NET_AMOUNT,
+	NET_AMOUNT_EUR,
+	LINE_COST_INVOICE,
+	LINE_COST_INVOICE_EUR,
+	GROSS_MARGIN,
+	GROSS_MARGIN_EUR,
+	AECOC,
+	ITEM_DESCRIPTION,
+	ITEM_FAMILY,
+	COMPANY,
+	ORDER_NUMBER
+) as
+SELECT
+
+//INVOICE NUMBER
+    VBRP.VBELN as Invoice_Number,
+    
+//INVOICE CLASS
+    VBRP.FKART_ANA as Invoice_Class,
+    
+//INVOICE CLASS DESC
+    TVFKT.VTEXT as Invoice_Class_Description,
+    
+//CLIENT
+    VBRP.KUNAG_ANA as Client,
+    
+//COMPANY + CLIENT
+    concat (VBRP.WERKS, VBRP.KUNAG_ANA) as Company_Client,
+    
+ //ITEM
+    VBRP.MATNR as Item,
+    
+//INVOICE DATE
+    date(VBRK.FKDAT,'YYYYMMDD') as Invoice_Date,
+
+//UNITS
+    case when vbrp.fkart_ana in ('S2','ZFAB','ZFRS','ZIVS','ZRE')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2','ZFCA','ZF2O') 
+            then vbrp.fkimg::float *-1
+        when vbrp.fkart_ana in ('ZF6','ZF8','ZF9','ZG2','ZG3','ZL2','ZL3','ZS3','ZS4','ZREC','ZREB','ZF2S','ZF2I','ZF2C')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZL2','ZF2I','ZF2C')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior= 'ZG2'
+            then 0
+        when vbrp.fkart_ana in ('ZF2','ZFS','ZIV','ZFCA','ZF2O')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior in ('ZRE', 'ZFAB')
+            then VBRP.FKIMG::float 
+        else 9999 end Units,
+
+//NET AMOUNT
+    case when vbrp.fkart_ana in ('S2','ZFAB','ZFRS','ZG2','ZG3','ZIVS','ZRE','ZS3')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2','ZL2')
+            then vbrp.netwr::float *-1
+        when vbrp.fkart_ana in ('ZF6','ZF8','ZF9','ZREC','ZREB','ZF2S','ZF2I','ZF2C','ZF2O')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2I','ZF2C','ZF2O')
+            then 0
+        when vbrp.fkart_ana in ('ZF2','ZFS','ZIV','ZL2','ZL3','ZS2','ZS4', 'ZFCA')
+            then vbrp.netwr::float 
+        else 9999 end Net_Amount,
+
+//NET AMOUNT EUROS
+    case when vbrp.fkart_ana in ('S2','ZFAB','ZFRS','ZG2','ZG3','ZIVS','ZRE','ZS3')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2','ZL2')
+            then (VBRP.NETWR::float * TCURR.UKURS::float) *-1
+        when vbrp.fkart_ana in ('ZF6','ZF8','ZF9','ZREC','ZREB','ZF2S','ZF2I','ZF2C','ZF2O')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2I','ZF2C','ZF2O')
+            then 0
+        when vbrp.fkart_ana in ('ZF2','ZFS','ZIV','ZL2','ZL3','ZS2','ZS4','ZFCA')
+            then (VBRP.NETWR::float * TCURR.UKURS::float) 
+        else 9999 end Net_Amount_EUR,
+
+//LINE COST
+    case when vbrp.fkart_ana in ('S2','ZFAB','ZFRS','ZIVS','ZRE')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2','ZFCA','ZF2O')
+            then VBRP.WAVWR::float *-1
+        when vbrp.fkart_ana in ('ZF6','ZF8','ZF9','ZG2','ZG3','ZL2','ZL3','ZS3','ZS4','ZREC','ZREB','ZF2S','ZF2I','ZF2C')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZL2','ZF2I','ZF2C')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior= 'ZG2'
+            then 0
+        when vbrp.fkart_ana in ('ZF2','ZFS','ZIV','ZFCA','ZF2O')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior in ('ZRE','ZFAB')
+            then VBRP.WAVWR::float 
+        else 9999 end Line_Cost_Invoice,
+
+//LINE COST EUROS
+    case when vbrp.fkart_ana in ('S2','ZFAB','ZFRS','ZIVS','ZRE')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2','ZFCA','ZF2O')
+            then (VBRP.WAVWR::float * TCURR.UKURS::float) *-1
+        when vbrp.fkart_ana in ('ZF6','ZF8','ZF9','ZG2','ZG3','ZL2','ZL3','ZS3','ZS4','ZREC','ZREB','ZF2S','ZF2I','ZF2C')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZL2','ZF2I','ZF2C')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior= 'ZG2'
+            then 0
+        when vbrp.fkart_ana in ('ZF2','ZFS','ZIV','ZFCA','ZF2O')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior in ('ZRE','ZFAB')
+            then (VBRP.WAVWR::float * TCURR.UKURS::float) 
+        else 9999 end Line_Cost_Invoice_EUR,
+
+//MARGIN
+    case when vbrp.fkart_ana in ('S2','ZFAB','ZFRS','ZIVS','ZRE')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2','ZFCA') 
+            then (VBRP.NETWR::float*-1) - (VBRP.WAVWR::float*-1)
+        when vbrp.fkart_ana in ('ZG2','ZG3','ZS3')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior= 'ZL2'
+            then VBRP.NETWR::float *-1
+        when vbrp.fkart_ana in ('ZF6','ZF8','ZF9','ZREC','ZREB','ZF2S','ZF2I','ZF2C')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2I','ZF2C')
+            then 0::float
+        when vbrp.fkart_ana in ('ZF2','ZFS','ZIV')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior in ('ZRE','ZFAB')
+            then (VBRP.NETWR::float - VBRP.WAVWR::float)
+        when vbrp.fkart_ana in ('ZL2','ZL3','ZS4','ZFCA')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior= 'ZG2'
+            then VBRP.NETWR::float 
+        when vbrp.fkart_ana in ('ZF2O')
+            then (0::float - VBRP.WAVWR::float)
+        when vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2O')
+            then VBRP.WAVWR::float
+        else 999999999 end Gross_Margin,
+
+//MARGIN EUROS
+    case when vbrp.fkart_ana in ('S2','ZFAB','ZFRS','ZIVS','ZRE')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2','ZFCA')
+            then (((VBRP.NETWR::float)*-1 - (VBRP.WAVWR::float)*-1) * TCURR.UKURS::float)
+        when vbrp.fkart_ana in ('ZG2','ZG3','ZS3')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior= 'ZL2'
+            then (VBRP.NETWR::float *-1) * TCURR.UKURS::float
+        when vbrp.fkart_ana in ('ZF6','ZF8','ZF9','ZREC','ZREB','ZF2S','ZF2I','ZF2C')
+                or vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2I','ZF2C')
+            then 0
+        when vbrp.fkart_ana in ('ZF2','ZFS','ZIV')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior in ('ZRE','ZFAB')
+            then ((VBRP.NETWR::float - VBRP.WAVWR::float) * TCURR.UKURS::float)
+        when vbrp.fkart_ana in ('ZL2','ZL3','ZS4','ZFCA')
+                or vbrp.fkart_ana in ('ZS2') and cnp.tipo_factura_anterior= 'ZG2'
+            then VBRP.NETWR::float * TCURR.UKURS::float 
+        when vbrp.fkart_ana in ('ZF2O')
+            then ((0::float - VBRP.WAVWR::float) * TCURR.UKURS::float)
+        when vbrp.fkart_ana in ('ZS1') and cnp.tipo_factura_anterior in ('ZF2O')
+            then (VBRP.WAVWR::float * TCURR.UKURS::float)
+        else 999999999 end Gross_Margin_EUR,
+
+//AECOC
+    VBRP.PRODH as AECOC,
+
+//ITEM DESC
+    MAKT.MAKTX as Item_Description,
+    
+//ITEM FAMILY
+    VBRP.MATKL as Item_Family,
+
+//COMPANY
+    VBRP.WERKS as Company,
+    
+//ORDER NUMBER
+    cnp.num_pedido as Order_Number
+
+
+    
+
+FROM BRONZE.VBRP VBRP
+
+LEFT JOIN BRONZE.VBRK VBRK
+    ON VBRP.VBELN = VBRK.VBELN
+    
+LEFT JOIN (SELECT * FROM BRONZE.MAKT where SPRAS= 'E') MAKT
+    ON VBRP.MATNR = MAKT.MATNR
+
+LEFT JOIN (SELECT * FROM BRONZE.TVFKT where SPRAS= 'E') TVFKT
+    ON VBRP.FKART_ANA = TVFKT.FKART
+
+left join gold.g_costes_nivel_pedido cnp
+    on vbrp.vbeln = cnp.num_factura
+        and vbrp.posnr = cnp.posicion
+
+LEFT JOIN GOLD.G_TIPOS_CAMBIO TCURR
+    ON (VBRP.WAERK = TCURR.FCURR
+        AND TCURR.TCURR= 'EUR'
+        AND VBRK.FKDAT = TCURR.GDATU)
+
+
+;

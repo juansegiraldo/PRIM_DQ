@@ -1,0 +1,43 @@
+create or replace view DWH_CORPORATIVO.GOLD.G_ORSIDI_FINANCIALBUDGET(
+	CATEGORY,
+	COST_CENTER,
+	FISCAL_YEAR,
+	AMOUNT,
+	AMOUNT_EUR,
+	ACCOUNT_NUMBER,
+	POSTING_PERIOD,
+	COMPANY
+) as
+SELECT
+
+//Category,
+    acdocp.category as Category,
+
+//Cost_Center,
+    acdocp.rcntr as Cost_Center,
+  
+//Fiscal_Year,
+    acdocp.ryear as Fiscal_Year,
+
+//Amount,
+    acdocp.hsl as Amount,
+
+//Amount_EUR,
+    acdocp.ksl as Amount_EUR,
+
+//Account_Number,
+    acdocp.racct as Account_Number,
+
+//Posting_Period,
+    acdocp.poper as Posting_Period,
+
+//Company
+    acdocp.rbukrs as Company
+    
+
+FROM BRONZE.ACDOCP ACDOCP
+
+
+
+
+;

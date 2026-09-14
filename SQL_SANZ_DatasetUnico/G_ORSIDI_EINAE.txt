@@ -1,0 +1,43 @@
+create or replace view DWH_CORPORATIVO.GOLD.G_ORSIDI_EINAE(
+	MATERIAL,
+	SOCIEDAD,
+	PROVEEDOR,
+	P_HABITUAL,
+	COSTE,
+	DIVISA,
+	TIPO_MAT
+) as
+SELECT
+
+//Material
+    eina.matnr as Material,
+
+//Sociedad
+    eine.werks as Sociedad,
+
+//Proveedor
+    eina.lifnr as Proveedor,
+
+//Proveedor habitual?
+    eina.relif as P_Habitual,
+
+//Coste
+    eine.netpr as Coste,
+
+//Divisa
+    eine.waers as Divisa,
+
+//Tipo de material
+    marc.beskz as Tipo_Mat        
+
+
+FROM BRONZE.eine eine
+
+left join bronze.eina eina
+    on eine.infnr = eina.infnr
+
+left join bronze.marc marc
+    on (eina.matnr = marc.matnr
+        and eine.werks = marc.werks)
+
+;

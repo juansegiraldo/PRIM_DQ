@@ -1,0 +1,823 @@
+CREATE OR REPLACE PROCEDURE DWH_CORPORATIVO.SILVER.SILVER_COSTES_NIVEL_PEDIDO()
+RETURNS VARCHAR(16777216)
+LANGUAGE SCALA
+RUNTIME_VERSION = '2.12'
+PACKAGES = ('com.snowflake:snowpark:1.8.0')
+HANDLER = 'Main.SILVER_COSTES_NIVEL_PEDIDO'
+EXECUTE AS OWNER
+AS '
+import com.snowflake.snowpark._
+import com.snowflake.snowpark.functions._
+import com.snowflake.snowpark.types.{IntegerType, StringType, DoubleType}
+
+object Main {
+  def main(args: Array[String]): Unit = {
+    val configs = Map(
+      "URL" -> "https://zq33159.west-europe.azure.snowflakecomputing.com:443",
+      "USER" -> "gorsidiadm",
+      "PASSWORD" -> "G0rsidi2022!",
+      "ROLE" -> "ACCOUNTADMIN",
+      "WAREHOUSE" -> "COMPUTE_WH",
+      "DB" -> "DWH_CORPORATIVO",
+      "SCHEMA" -> "BRONZE"
+    )
+
+    // Generamos la sesión
+    val session = Session.builder.configs(configs).create
+    }
+
+    def SILVER_COSTES_NIVEL_PEDIDO(session: Session): String = {
+    
+   
+    // Creamos un dataframe por tabla silver
+    val dfSVBRP = session.table("SILVER.S_VBRP")
+
+
+    val dfVBAK = session.table("BRONZE.VBAK")
+      .withColumn("NETWR", col("NETWR").cast(DoubleType))
+      .withColumn("ORIGEN_VBAK", lit("SAP"))
+
+
+    val dfJoinedVBAK = dfSVBRP.join(dfVBAK, dfSVBRP.col("Num_Pedido_VBRP") === dfVBAK.col("VBELN"),
+      "fullouter")
+      .select(
+ dfSVBRP("Num_Pedido_VBRP"),
+        dfVBAK("VBELN"),
+        dfSVBRP("Num_Factura_VBRP"),
+        dfSVBRP("Tipo_Factura"),
+        dfSVBRP("Empresa_VBRP"),
+        dfVBAK("VKORG"),
+        dfSVBRP("Cliente_VBRP"),
+        dfVBAK("KUNNR"),
+        dfSVBRP("Articulo"),
+        dfSVBRP("Grupo_Articulo"),
+        dfSVBRP("Posicion"),
+        dfSVBRP("Unidades"),
+        dfSVBRP("Valor_Neto").as("Valor_Neto_H"),
+        dfSVBRP("Neto_Condiciones"),
+        dfVBAK("NETWR"),
+        dfSVBRP("Valor_a_Coste_Linea").as("VALOR_A_COSTE_LINEA"),
+        dfSVBRP("Moneda_VBRP"),
+        dfVBAK("WAERK"),
+        dfSVBRP("Vendedor_VBRP"),
+        dfVBAK("VKGRP"),
+        dfSVBRP("Fecha_Creacion_Factura"),
+        dfVBAK("ERDAT").as("Fecha_Creacion_Pedido_VBAK"),
+        dfSVBRP("Fecha_Creacion_Pedido_VBRP").as("Fecha_Creacion_Pedido_VBRP"),
+        dfSVBRP("Fecha_Factura"),
+        dfSVBRP("Fecha_solicitada_VBRP"),
+        dfVBAK("VDATU").as("Fecha_Solicitada_VBAK"),
+        dfSVBRP("Fecha_Entrega"),
+        dfVBAK("KNUMV").as("NUM_CONDICION_DOCUMENTO"),
+        dfVBAK("AUART").as("CONDICION_PRECIO"),
+        dfSVBRP("Origen_VBRP"),
+        dfVBAK("ORIGEN_VBAK")
+        )
+      .withColumn("Num_Pedido", iff(is_null(col("Num_Pedido_VBRP")), col("VBELN"), col("Num_Pedido_VBRP")))
+      .withColumn("Empresa", iff(is_null(col("Empresa_VBRP")), col("VKORG"), col("Empresa_VBRP")))
+      .withColumn("Cliente", iff(is_null(col("Cliente_VBRP")), col("KUNNR"), col("Cliente_VBRP")))
+      .withColumn("Valor_Neto", when(col("Origen_VBRP") === "HISTORICO", col("Valor_Neto_H")).otherwise(iff(is_null(col("Num_Pedido_VBRP")), col("NETWR"), col("Valor_Neto_H")))) //cambio condiciones neto  por neto
+      .withColumn("Moneda", iff(is_null(col("Moneda_VBRP")), col("WAERK"), col("Moneda_VBRP")))
+      .withColumn("Vendedor", iff(is_null(col("Vendedor_VBRP")), col("VKGRP"), col("Vendedor_VBRP")))
+      .withColumn("Fecha_Solicitada", iff(col("Origen_VBRP") === "HISTORICO", col("Fecha_solicitada_VBRP"), col("Fecha_Solicitada_VBAK")))
+      .withColumn("Fecha_Creacion_Pedido", iff(col("Origen_VBRP") === "HISTORICO", col("Fecha_Creacion_Pedido_VBRP"), col("Fecha_Creacion_Pedido_VBAK")))
+      .withColumn("Origen", iff(is_null(col("Origen_VBRP")), col("ORIGEN_VBAK"), col("Origen_VBRP")))
+
+
+    val selectVBAK = dfJoinedVBAK
+      .select(
+        dfJoinedVBAK("Num_Pedido"),
+        dfJoinedVBAK("Num_Factura_VBRP"),
+        dfJoinedVBAK("Tipo_Factura"),
+        dfJoinedVBAK("Empresa"),
+        dfJoinedVBAK("Cliente"),
+        dfJoinedVBAK("Articulo"),
+        dfJoinedVBAK("Grupo_Articulo"),
+        dfJoinedVBAK("Posicion"),
+        dfJoinedVBAK("Unidades"),
+        dfJoinedVBAK("Valor_Neto").as("Neto"),
+        dfJoinedVBAK("VALOR_A_COSTE_LINEA"),
+        dfJoinedVBAK("Moneda"),
+        dfJoinedVBAK("Vendedor"),
+        dfJoinedVBAK("Fecha_Creacion_Factura"),
+        dfJoinedVBAK("Fecha_Creacion_Pedido"),
+        dfJoinedVBAK("Fecha_Factura"),
+        dfJoinedVBAK("Fecha_solicitada"),
+        dfJoinedVBAK("Fecha_Entrega"),
+        dfJoinedVBAK("NUM_CONDICION_DOCUMENTO"),
+        dfJoinedVBAK("CONDICION_PRECIO"),
+        dfJoinedVBAK("Origen")
+        )
+
+
+    val dfVBRK = session.table("BRONZE.VBRK")
+
+    val selectVBRK = dfVBRK.select(
+      dfVBRK.col("VBELN").as("Num_Factura"),
+      dfVBRK("FKDAT").as("Fecha_Factura")
+    )
+
+    val gbVBRK = selectVBRK.groupBy("Num_Factura")
+      .agg(max(col("Fecha_Factura")).as("Fecha_Factura"))
+
+    val dfJoinedFechaFactura = selectVBAK.join(
+      gbVBRK, selectVBAK.col("Num_Factura_VBRP") === gbVBRK.col("Num_Factura"),
+      "left")
+      .select(
+        selectVBAK("Num_Pedido"),
+        selectVBAK("Num_Factura_VBRP"),
+        selectVBAK("Tipo_Factura"),
+        selectVBAK("Empresa"),
+        selectVBAK("Cliente"),
+        selectVBAK("Articulo"),
+        selectVBAK("Grupo_Articulo"),
+        selectVBAK("Posicion"),
+        selectVBAK("Unidades"),
+        selectVBAK("Neto"),
+        selectVBAK("VALOR_A_COSTE_LINEA"),
+        selectVBAK("Moneda"),
+        selectVBAK("Vendedor"),
+        selectVBAK("Fecha_Creacion_Factura"),
+        selectVBAK("Fecha_Creacion_Pedido"),
+        selectVBAK("Fecha_Solicitada"),
+        selectVBAK("Fecha_Factura").as("Fecha_FacturaVBRP"),
+        gbVBRK("Fecha_Factura").as("Fecha_Factura_gbVBRK"),
+        selectVBAK("Fecha_Entrega"),
+        selectVBAK("CONDICION_PRECIO"),
+        selectVBAK("NUM_CONDICION_DOCUMENTO"),
+        selectVBAK("Origen")
+        )
+      .withColumn("Fecha_Factura", iff(col("ORIGEN") === "HISTORICO", col("Fecha_FacturaVBRP"),
+        col("Fecha_Factura_gbVBRK")))
+
+    val dfSSPRCD = session.table("SILVER.S_PRCD_ELEMENTS_TOTAL")
+
+    val dfJoined = dfJoinedFechaFactura.join(
+      dfSSPRCD, dfJoinedFechaFactura.col("NUM_PEDIDO") === dfSSPRCD.col("NUM_PEDIDO")
+        && dfJoinedFechaFactura.col("NUM_CONDICION_DOCUMENTO") === dfSSPRCD.col("KNUMV")
+        && dfJoinedFechaFactura.col("Posicion") === dfSSPRCD.col("POSNR")
+      , "left")
+      .select(
+        dfJoinedFechaFactura("Num_Pedido").as("Num_Pedido"),
+        dfJoinedFechaFactura("Num_Factura_VBRP").as("Num_Factura_VBRP"),
+        dfJoinedFechaFactura("Tipo_Factura").as("Tipo_Factura"),
+        dfJoinedFechaFactura("Empresa").as("Empresa"),
+        dfJoinedFechaFactura("Cliente").as("Cliente"),
+        dfJoinedFechaFactura("Articulo").as("Articulo"), //22/06
+        dfJoinedFechaFactura("Grupo_Articulo") as ("Grupo_Articulo"),
+        dfJoinedFechaFactura("Posicion").as("Posicion"), //22/06
+        dfJoinedFechaFactura("Unidades").as("Unidades"), //22/06
+        dfJoinedFechaFactura("Neto").as("Neto"), //22/06
+        dfJoinedFechaFactura("VALOR_A_COSTE_LINEA").as("VALOR_A_COSTE_LINEA_"), //22/06
+        dfJoinedFechaFactura("Moneda").as("Moneda"), //22/06
+        dfJoinedFechaFactura("CONDICION_PRECIO").as("CONDICION_PRECIO"), //22/06
+        dfJoinedFechaFactura("NUM_CONDICION_DOCUMENTO").as("NUM_CONDICION_DOCUMENTO"), //22/06
+        dfJoinedFechaFactura("Vendedor").as("Vendedor"), //23/06
+        dfSSPRCD("VALOR_A_PVP_LINEA").as("VALOR_A_PVP_LINEA"),
+        dfJoinedFechaFactura("Fecha_Creacion_Factura").as("Fecha_Creacion_Factura"),
+        dfJoinedFechaFactura("Fecha_Creacion_Pedido").as("Fecha_Creacion_Pedido"),
+        dfJoinedFechaFactura("Fecha_Factura").as("Fecha_Factura"),
+        dfJoinedFechaFactura("Fecha_Solicitada").as("Fecha_Solicitada"),
+        dfJoinedFechaFactura("Fecha_Entrega"),
+        dfJoinedFechaFactura("ORIGEN").as("ORIGEN") //20/06
+        )
+      .withColumn("VALOR_A_COSTE_LINEA", col("VALOR_A_COSTE_LINEA_"))
+      .withColumn("CTRL_AUDITORIA", current_timestamp())
+      //cambio de abajo aquí para mapear con el último vendedor
+      .withColumn("Cliente", when(length(col("Cliente")) < 10 && col("Origen") === "HISTORICO",
+        lpad(col("Cliente"), lit(10), lit("0"))).otherwise(col("Cliente")))
+      .withColumn("Neto_Pendiente", lit(null))
+      .withColumn("Cantidad_Pendiente", lit(null))
+
+    val SelectFinal = dfJoined.select(
+      dfJoined("Num_Pedido"),
+      dfJoined("Num_Factura_VBRP").as("Num_Factura"),
+      dfJoined("Tipo_Factura"),
+      dfJoined("Cliente"),
+      dfJoined("Empresa"),
+      dfJoined("Articulo"),
+      dfJoined("Grupo_Articulo"),
+      dfJoined("Posicion"),
+      dfJoined("Unidades"),
+      dfJoined("Neto"),
+      dfJoined("NUM_CONDICION_DOCUMENTO"),
+      dfJoined("CONDICION_PRECIO"),
+      dfJoined("Moneda"),
+      dfJoined("VALOR_A_COSTE_LINEA"),
+      dfJoined("VALOR_A_PVP_LINEA"),
+      dfJoined("Vendedor"),
+      dfJoined("Fecha_Creacion_Factura"),
+      dfJoined("Fecha_Creacion_Pedido"),
+      dfJoined("Fecha_Factura"),
+      dfJoined("Fecha_Solicitada"),
+      dfJoined("Fecha_Entrega"),
+      dfJoined("ORIGEN"),
+      dfJoined("Neto_Pendiente"),
+      dfJoined("Cantidad_Pendiente"),
+      dfJoined("CTRL_AUDITORIA")
+    )
+
+      /*
+    //actualizar el campo vendedor al ultimo vendedor
+      //obtenemos el campo de la tabla KNVV, es el campo vendedor asociado al cliente y empresa
+      val df_KNVV = session.table("DWH_CORPORATIVO.BRONZE.KNVV")
+
+      val SelectUltimoVendedor = df_KNVV.select(col("VKORG"),col("KUNNR"),col("VKGRP")).distinct()
+
+      //hacemos left join con el selectFinal
+      val SelectFinalVendedor = SelectFinal.join(
+        SelectUltimoVendedor, SelectFinal.col("Empresa") === SelectUltimoVendedor.col("VKORG")
+          && SelectFinal.col("Cliente") === SelectUltimoVendedor.col("KUNNR")
+        , "left")
+        .select(SelectFinal("Num_Pedido"),
+          SelectFinal("Num_Factura"),
+          SelectFinal("Tipo_Factura"),
+          SelectFinal("Cliente").as("Cliente"),
+          SelectFinal("Empresa").as("Empresa"),
+          SelectFinal("Articulo"),
+          SelectFinal("Grupo_Articulo"),
+          SelectFinal("Posicion"),
+          SelectFinal("Unidades"),
+          SelectFinal("Neto"),
+          SelectFinal("NUM_CONDICION_DOCUMENTO"),
+          SelectFinal("CONDICION_PRECIO"),
+          SelectFinal("Moneda"),
+          SelectFinal("VALOR_A_COSTE_LINEA"),
+          SelectFinal("VALOR_A_PVP_LINEA"),
+          SelectUltimoVendedor("VKGRP").as("Vendedor"),
+          //SelectFinal("Vendedor").as("Vendedor_antiguo"),
+          SelectFinal("Fecha_Creacion_Factura"),
+          SelectFinal("Fecha_Creacion_Pedido"),
+          SelectFinal("Fecha_Factura"),
+          SelectFinal("Fecha_Solicitada"),
+          SelectFinal("Fecha_Entrega"),
+          SelectFinal("ORIGEN"),
+          SelectFinal("Fecha_Creacion"),
+          SelectFinal("Fecha_Albaran"),
+          SelectFinal("CTRL_AUDITORIA")
+        )
+
+    //Nombre Vendedor
+    val dfM_KNVV_VKGRP_HIST = session.table("BRONZE.M_KNVV_VKGRP_HIST")
+      .withColumn("Neto_Pendiente", lit(""))
+      .withColumn("Cantidad_Pendiente", lit(""))
+
+    val quitarNullVendedor = dfM_KNVV_VKGRP_HIST
+      .withColumn("Neto_Pendiente", iff(col("Neto_Pendiente") === "", null, col("Neto_Pendiente")))
+      .withColumn("Cantidad_Pendiente", iff(col("Cantidad_Pendiente") === "", null, col("Cantidad_Pendiente")))
+
+    val dfJoinedNombreVendedor = SelectFinalVendedor.join(
+      quitarNullVendedor, SelectFinalVendedor.col("vendedor") === quitarNullVendedor.col("GRUPO_VENDEDORES_SAP")
+      , "left")
+      .select(
+        SelectFinalVendedor("Num_Pedido"),
+        SelectFinalVendedor("Num_Factura"),
+        SelectFinalVendedor("Tipo_Factura"),
+        SelectFinalVendedor("Empresa"),
+        SelectFinalVendedor("Cliente").as("Cliente"),
+        SelectFinalVendedor("Articulo").as("Articulo"),
+        SelectFinalVendedor("Grupo_Articulo").as("Grupo_Articulo"),
+        SelectFinalVendedor("Posicion").as("Posicion"),
+        SelectFinalVendedor("Unidades").as("Unidades"),
+        SelectFinalVendedor("Neto"),
+        quitarNullVendedor("Neto_Pendiente"),
+        quitarNullVendedor("Cantidad_Pendiente"),
+        SelectFinalVendedor("NUM_CONDICION_DOCUMENTO"),
+        SelectFinalVendedor("CONDICION_PRECIO"),
+        SelectFinalVendedor("Moneda"),
+        SelectFinalVendedor("VALOR_A_COSTE_LINEA"),
+        SelectFinalVendedor("VALOR_A_PVP_LINEA"),
+        SelectFinalVendedor("Fecha_Creacion_Factura"),
+        SelectFinalVendedor("Fecha_Creacion_Pedido"),
+        SelectFinalVendedor("Fecha_Factura"),
+        SelectFinalVendedor("Fecha_Solicitada").as("Fecha_Limite_Entrega"),
+        SelectFinalVendedor("Fecha_Entrega"),
+        SelectFinalVendedor("vendedor").as("Vendedor"),
+        quitarNullVendedor("NOMBRE").as("Nombre_Vendedor"),
+        SelectFinalVendedor("ORIGEN").as("ORIGEN"),
+        SelectFinalVendedor("Fecha_Creacion").as("Fecha_Creacion"),
+        SelectFinalVendedor("Fecha_Albaran").as("Fecha_Albaran")
+      )
+*/
+    val dfVBEP1 = session.table("BRONZE.VBEP")
+
+    val dfJoined1VBEP1 = dfVBEP1
+      .select(
+        dfVBEP1("EDATU").as("Fecha_Entrega_VBEP"),
+        dfVBEP1("VBELN").as("Num_Pedido_VBEP"),
+        dfVBEP1("POSNR").as("Posicion"),
+        dfVBEP1("WADAT").as("Fecha_Albaran")
+        )
+
+    val dfGroupBy1VBEP1 = dfJoined1VBEP1.groupBy("Num_Pedido_VBEP", "Posicion")
+      .agg(
+        max(col("Fecha_Entrega_VBEP")).as("Fecha_Entrega_VBEP"),
+        max(col("Fecha_Albaran")).as("Fecha_Albaran")
+        )
+/*
+    val dfJoinFechaEntrega = dfJoinedNombreVendedor.join(
+      dfGroupBy1VBEP1, dfJoinedNombreVendedor.col("Num_Pedido") === dfGroupBy1VBEP1.col("Num_Pedido_VBEP")
+        && dfJoinedNombreVendedor.col("Posicion") === dfGroupBy1VBEP1.col("Posicion")
+      , "left")
+      .select(
+        dfJoinedNombreVendedor("Num_Pedido"),
+        dfJoinedNombreVendedor("Num_Factura"),
+        dfJoinedNombreVendedor("Tipo_Factura"),
+        dfJoinedNombreVendedor("Empresa").as("Empresa"),
+        dfJoinedNombreVendedor("Cliente").as("Cliente"),
+        dfJoinedNombreVendedor("Articulo").as("Articulo"),
+        dfJoinedNombreVendedor("Grupo_Articulo").as("Grupo_Articulo"),
+        dfJoinedNombreVendedor("Posicion").as("Posicion"),
+        dfJoinedNombreVendedor("Unidades").as("Unidades"),
+        dfJoinedNombreVendedor("Neto"),
+        dfJoinedNombreVendedor("Neto_Pendiente"),
+        dfJoinedNombreVendedor("Cantidad_Pendiente"),
+        dfJoinedNombreVendedor("NUM_CONDICION_DOCUMENTO"),
+        dfJoinedNombreVendedor("CONDICION_PRECIO"),
+        dfJoinedNombreVendedor("Moneda").as("Moneda"),
+        dfJoinedNombreVendedor("VALOR_A_COSTE_LINEA"),
+        dfJoinedNombreVendedor("VALOR_A_PVP_LINEA"),
+        dfJoinedNombreVendedor("Fecha_Factura").as("Fecha_Creacion_Factura"),
+        dfJoinedNombreVendedor("Fecha_Creacion_Pedido").as("Fecha_Creacion_Pedido"),
+        dfJoinedNombreVendedor("Fecha_Factura"),
+        dfJoinedNombreVendedor("Fecha_Limite_Entrega"),
+        dfJoinedNombreVendedor("vendedor").as("Vendedor"),
+        dfJoinedNombreVendedor("Nombre_Vendedor").as("Nombre_Vendedor"),
+        dfGroupBy1VBEP1("Fecha_Entrega_VBEP"),
+        dfJoinedNombreVendedor("Fecha_Entrega").as("Fecha_Entrega_His"),
+        dfJoinedNombreVendedor("ORIGEN").as("ORIGEN"),
+        dfJoinedNombreVendedor("Fecha_Creacion").as("Fecha_Creacion"),
+        dfJoinedNombreVendedor("Fecha_Entrega").as("Fecha_Entrega"),
+        dfJoinedNombreVendedor("Fecha_Albaran").as("Fecha_Albaran")
+      )
+      .withColumn("Fecha_Entrega", iff(col("ORIGEN") === "HISTORICO", col("Fecha_Entrega_His"), col("Fecha_Entrega_VBEP")))
+      .withColumn("Moneda_Global", lit("EUR"))
+*/
+val dfJoinFechaEntrega = SelectFinal.join(
+  dfGroupBy1VBEP1, SelectFinal.col("Num_Pedido") === dfGroupBy1VBEP1.col("Num_Pedido_VBEP")
+    && SelectFinal.col("Posicion") === dfGroupBy1VBEP1.col("Posicion")
+  , "left")
+  .select(
+    SelectFinal("Num_Pedido"),
+    SelectFinal("Num_Factura"),
+    SelectFinal("Tipo_Factura"),
+    SelectFinal("Empresa").as("Empresa"),
+    SelectFinal("Cliente").as("Cliente"),
+    SelectFinal("Articulo").as("Articulo"),
+    SelectFinal("Grupo_Articulo").as("Grupo_Articulo"),
+    SelectFinal("Posicion").as("Posicion"),
+    SelectFinal("Unidades").as("Unidades"),
+    SelectFinal("Neto"),
+    SelectFinal("Neto_Pendiente"),
+    SelectFinal("Cantidad_Pendiente"),
+    SelectFinal("NUM_CONDICION_DOCUMENTO"),
+    SelectFinal("CONDICION_PRECIO"),
+    SelectFinal("Moneda").as("Moneda"),
+    SelectFinal("VALOR_A_COSTE_LINEA"),
+    SelectFinal("VALOR_A_PVP_LINEA"),
+    SelectFinal("Fecha_Factura").as("Fecha_Creacion_Factura"),
+    SelectFinal("Fecha_Creacion_Pedido").as("Fecha_Creacion_Pedido"),
+    SelectFinal("Fecha_Factura"),
+    SelectFinal("Fecha_Solicitada").as("Fecha_Limite_Entrega"),
+    SelectFinal("vendedor").as("Vendedor"),
+    //SelectFinal("Nombre_Vendedor").as("Nombre_Vendedor"),
+    dfGroupBy1VBEP1("Fecha_Entrega_VBEP"),
+    SelectFinal("Fecha_Entrega").as("Fecha_Entrega_His"),
+    SelectFinal("ORIGEN").as("ORIGEN"),
+    dfGroupBy1VBEP1("Fecha_Albaran").as("Fecha_Albaran")
+  )
+  .withColumn("Fecha_Entrega", iff(col("ORIGEN") === "HISTORICO", col("Fecha_Entrega_His"), col("Fecha_Entrega_VBEP")))
+  .withColumn("Moneda_Global", lit("EUR"))
+
+    //dfJoinFechaEntrega.write.mode(SaveMode.Append).saveAsTable("DWH_CORPORATIVO.SILVER.dfJoinFechaEntrega")
+
+
+
+    val SelectdfJoinFEntrega = dfJoinFechaEntrega.select(
+      dfJoinFechaEntrega("Num_Pedido"),
+      dfJoinFechaEntrega("Num_Factura"),
+      dfJoinFechaEntrega("Tipo_Factura"),
+      dfJoinFechaEntrega("Empresa"),
+      dfJoinFechaEntrega("Cliente"),
+      dfJoinFechaEntrega("Articulo"),
+      dfJoinFechaEntrega("Grupo_Articulo"),
+      dfJoinFechaEntrega("Posicion"),
+      dfJoinFechaEntrega("Unidades"),
+      dfJoinFechaEntrega("Neto"),
+      dfJoinFechaEntrega("Neto_Pendiente"),
+      dfJoinFechaEntrega("Cantidad_Pendiente"),
+      dfJoinFechaEntrega("NUM_CONDICION_DOCUMENTO"),
+      dfJoinFechaEntrega("CONDICION_PRECIO"),
+      dfJoinFechaEntrega("Moneda"),
+      dfJoinFechaEntrega("VALOR_A_COSTE_LINEA"),
+      dfJoinFechaEntrega("VALOR_A_PVP_LINEA"),
+      dfJoinFechaEntrega("Fecha_Creacion_Factura"),
+      dfJoinFechaEntrega("Fecha_Creacion_Pedido"),
+      dfJoinFechaEntrega("Fecha_Factura"),
+      dfJoinFechaEntrega("Fecha_Limite_Entrega"),
+      dfJoinFechaEntrega("Fecha_Entrega"),
+      dfJoinFechaEntrega("Vendedor"),
+      //dfJoinFechaEntrega("Nombre_Vendedor"),
+      dfJoinFechaEntrega("ORIGEN"),
+      dfJoinFechaEntrega("Fecha_Albaran")
+    )
+    // *****************************************************************
+    //FECHA ENTREGA
+    val dfVBEP = session.table("BRONZE.VBEP")
+    val dfVBAP = session.table("BRONZE.VBAP")
+
+    val dfJoined1VBEP = dfVBEP
+      .select(
+        dfVBEP("EDATU").as("Fecha_Entrega_VBEP"),
+        dfVBEP("VBELN").as("Num_Pedido_VBEP"),
+        dfVBEP("POSNR").as("Posicion"),
+        dfVBEP("WADAT").as("Fecha_Albaran")
+        )
+
+    val dfGroupBy1VBEP = dfJoined1VBEP.groupBy("Num_Pedido_VBEP", "Posicion")
+      .agg(
+        max(col("Fecha_Entrega_VBEP")).as("Fecha_Entrega_VBEP"),
+        max(col("Fecha_Albaran")).as("Fecha_Albaran")
+        )
+
+    val dfJoined2VBEP = dfVBEP
+      .select(
+        dfVBEP("ODN_AMOUNT").as("Neto_Pendiente"),
+        dfVBEP("ORDQTY_BU").as("Cantidad_Pendiente"),
+        dfVBEP("REQ_DLVDATE").as("Fecha_Entrega_VBEP"),
+        dfVBEP("VBELN").as("Num_Pedido_VBEP"),
+        dfVBEP("POSNR").as("Posicion"),
+        dfVBEP("WADAT").as("Fecha_Albaran")
+        )
+
+    val dfJoinVBEP = dfJoined2VBEP
+      .join(dfGroupBy1VBEP, dfJoined2VBEP.col("Num_Pedido_VBEP") === dfGroupBy1VBEP.col("Num_Pedido_VBEP")
+        && dfJoined2VBEP.col("Posicion") === dfGroupBy1VBEP.col("Posicion")
+        , "inner")
+      .select(
+        dfGroupBy1VBEP("Num_Pedido_VBEP").as("Num_Pedido_VBEP"),
+        dfGroupBy1VBEP("Posicion").as("Posicion_VBEP"),
+        dfJoined2VBEP("Fecha_Entrega_VBEP").as("Fecha_Entrega_VBEP"),
+        dfJoined2VBEP("Neto_Pendiente").as("Neto_Pendiente"),
+        dfJoined2VBEP("Cantidad_Pendiente").as("Cantidad_Pendiente"),
+        dfJoined2VBEP("Fecha_Albaran").as("Fecha_Albaran")
+      )
+
+    val gbVEP = dfJoinVBEP
+      .groupBy("Num_Pedido_VBEP", "Posicion_VBEP")
+      .agg(
+        max(col("Fecha_Entrega_VBEP")).as("Fecha_Entrega_VBEP"),
+        sum(col("Neto_Pendiente")).as("Neto_Pendiente"),
+        sum(col("Cantidad_Pendiente")).as("Cantidad_Pendiente"),
+        max(col("Fecha_Albaran")).as("Fecha_Albaran")
+      )
+
+    val dfJoinedVBAKVEP = gbVEP.join(dfVBAK, gbVEP.col("Num_Pedido_VBEP") === dfVBAK.col("VBELN"),
+      "left")
+      .select(
+        dfVBAK("VKORG"),
+        dfVBAK("KUNNR"),
+        dfVBAK("WAERK").as("WAERK"),
+        dfVBAK("AUART").as("AUART"), //AÑADO 1409
+        gbVEP("Num_Pedido_VBEP").as("Num_Pedido_VBEP"),
+        gbVEP("Posicion_VBEP"),
+        gbVEP("Fecha_Entrega_VBEP").as("Fecha_Entrega_VBEP"),
+        gbVEP("Neto_Pendiente").as("Neto_Pendiente"),
+        gbVEP("Cantidad_Pendiente").as("Cantidad_Pendiente"),
+        gbVEP("Fecha_Albaran").as("Fecha_Albaran")
+
+      )
+
+    val dfJoinedVBAKVEPVBAP = dfJoinedVBAKVEP.
+      join(dfVBAP, dfJoinedVBAKVEP.col("Num_Pedido_VBEP") === dfVBAP.col("VBELN")
+        && dfJoinedVBAKVEP.col("Posicion_VBEP") === dfVBAP.col("POSNR"),
+        "left")
+      .select(
+        dfJoinedVBAKVEP("VKORG").as("Empresa"),
+        dfJoinedVBAKVEP("KUNNR").as("Cliente"),
+        dfJoinedVBAKVEP("WAERK").as("Moneda"),
+        dfJoinedVBAKVEP("AUART").as("Condicion_Precio"), //AÑADO 1409
+        dfJoinedVBAKVEP("Num_Pedido_VBEP").as("Num_Pedido"),
+        dfJoinedVBAKVEP("Posicion_VBEP").as("Posicion"),
+        dfJoinedVBAKVEP("Fecha_Entrega_VBEP").as("Fecha_Entrega"),
+        dfJoinedVBAKVEP("Neto_Pendiente").as("Neto_Pendiente"),
+        dfJoinedVBAKVEP("Cantidad_Pendiente").as("Cantidad_Pendiente"),
+        dfJoinedVBAKVEP("Fecha_Albaran").as("Fecha_Albaran"),
+        //dfVBAP("NETWR").as("Neto"),
+        dfVBAP("MATNR").as("Articulo") //añado 2609
+        )
+      .withColumn("Neto", lit(""))
+      .withColumn("Num_Factura", lit(""))
+      .withColumn("Tipo_Factura", lit(""))
+      .withColumn("Grupo_Articulo", lit(""))
+      .withColumn("Unidades", lit(""))
+      .withColumn("NUM_CONDICION_DOCUMENTO", lit(""))
+      .withColumn("VALOR_A_COSTE_LINEA", lit(""))
+      .withColumn("VALOR_A_PVP_LINEA", lit(""))
+      .withColumn("Fecha_Creacion_Factura", lit(""))
+      .withColumn("Fecha_Creacion_Pedido", lit(""))
+      .withColumn("Fecha_Factura", lit(""))
+      .withColumn("Fecha_Limite_Entrega", lit(""))
+      .withColumn("Vendedor", lit(""))
+      .withColumn("Nombre_Vendedor", lit(""))
+      .withColumn("ORIGEN_VBEP", lit("SAP"))
+
+    val quitarNulls = dfJoinedVBAKVEPVBAP
+      .withColumn("Num_Factura", iff(col("Num_Factura") === "", null, col("Num_Factura")))
+      .withColumn("Tipo_Factura", iff(col("Tipo_Factura") === "", null, col("Tipo_Factura")))
+      .withColumn("Grupo_Articulo", iff(col("Grupo_Articulo") === "", null, col("Grupo_Articulo")))
+      .withColumn("Unidades", iff(col("Unidades") === "", null, col("Unidades")))
+      .withColumn("NUM_CONDICION_DOCUMENTO", iff(col("NUM_CONDICION_DOCUMENTO") === "", null, col("NUM_CONDICION_DOCUMENTO")))
+      .withColumn("VALOR_A_COSTE_LINEA", iff(col("VALOR_A_COSTE_LINEA") === "", null, col("VALOR_A_COSTE_LINEA")))
+      .withColumn("VALOR_A_PVP_LINEA", iff(col("VALOR_A_PVP_LINEA") === "", null, col("VALOR_A_PVP_LINEA")))
+      .withColumn("Fecha_Creacion_Factura", iff(col("Fecha_Creacion_Factura") === "", null, col("Fecha_Creacion_Factura")))
+      .withColumn("Fecha_Factura", iff(col("Fecha_Factura") === "", null, col("Fecha_Factura")))
+      .withColumn("Fecha_Limite_Entrega", iff(col("Fecha_Limite_Entrega") === "", null, col("Fecha_Limite_Entrega")))
+      .withColumn("Vendedor", iff(col("Vendedor") === "", null, col("Vendedor")))
+      .withColumn("Nombre_Vendedor", iff(col("Nombre_Vendedor") === "", null, col("Nombre_Vendedor")))
+      .withColumn("Neto", iff(col("Neto") === "", null, col("Neto")))
+
+
+    val selectEntregaNulls = quitarNulls.
+      select(
+        quitarNulls("Num_Pedido"),
+        quitarNulls("Num_Factura"),
+        quitarNulls("Tipo_Factura"),
+        quitarNulls("Empresa"),
+        quitarNulls("Cliente"),
+        quitarNulls("Articulo"),
+        quitarNulls("Grupo_Articulo"),
+        quitarNulls("Posicion"),
+        quitarNulls("Unidades"),
+        quitarNulls("Neto"),
+        quitarNulls("Neto_Pendiente"),
+        quitarNulls("Cantidad_Pendiente"),
+        quitarNulls("NUM_CONDICION_DOCUMENTO"),
+        quitarNulls("CONDICION_PRECIO"),
+        quitarNulls("Moneda"),
+        quitarNulls("VALOR_A_COSTE_LINEA"),
+        quitarNulls("VALOR_A_PVP_LINEA"),
+        quitarNulls("Fecha_Creacion_Factura"),
+        quitarNulls("Fecha_Creacion_Pedido"),
+        quitarNulls("Fecha_Factura"),
+        quitarNulls("Fecha_Limite_Entrega"),
+        quitarNulls("Fecha_Entrega"),
+        quitarNulls("Vendedor"),
+        //quitarNulls("Nombre_Vendedor"),
+        quitarNulls("ORIGEN_VBEP").as("Origen"),
+        quitarNulls("Fecha_Albaran")
+        )
+
+
+
+    ///**********++UNION**********************
+
+    val unionEntregasHechos = SelectdfJoinFEntrega.unionAll(selectEntregaNulls)
+      .withColumn("Moneda_Global", lit("EUR"))
+
+    //**************** VENDEDOR ****************
+
+      //actualizar el campo vendedor al ultimo vendedor
+      //obtenemos el campo de la tabla KNVV, es el campo vendedor asociado al cliente y empresa
+      val df_KNVV = session.table("DWH_CORPORATIVO.BRONZE.KNVV")
+
+      val SelectUltimoVendedor = df_KNVV.select(col("VKORG"), col("KUNNR"), col("VKGRP")).distinct()
+
+      //hacemos left join con la UNION
+      val SelectFinalVendedor = unionEntregasHechos.join(
+        SelectUltimoVendedor, unionEntregasHechos.col("Empresa") === SelectUltimoVendedor.col("VKORG")
+          && unionEntregasHechos.col("Cliente") === SelectUltimoVendedor.col("KUNNR")
+        , "left")
+        .select(unionEntregasHechos("Num_Pedido"),
+          unionEntregasHechos("Num_Factura"),
+          unionEntregasHechos("Tipo_Factura"),
+          unionEntregasHechos("Cliente").as("Cliente"),
+          unionEntregasHechos("Empresa").as("Empresa"),
+          unionEntregasHechos("Articulo"),
+          unionEntregasHechos("Grupo_Articulo"),
+          unionEntregasHechos("Posicion"),
+          unionEntregasHechos("Unidades"),
+          unionEntregasHechos("Neto"),
+          unionEntregasHechos("NUM_CONDICION_DOCUMENTO"),
+          unionEntregasHechos("CONDICION_PRECIO"),
+          unionEntregasHechos("Moneda"),
+          unionEntregasHechos("VALOR_A_COSTE_LINEA"),
+          unionEntregasHechos("VALOR_A_PVP_LINEA"),
+          SelectUltimoVendedor("VKGRP").as("Vendedor"),
+          //unionEntregasHechos("Vendedor").as("Vendedor_antiguo"),
+          unionEntregasHechos("Fecha_Creacion_Factura"),
+          unionEntregasHechos("Fecha_Creacion_Pedido"),
+          unionEntregasHechos("Fecha_Factura"),
+          unionEntregasHechos("Fecha_Limite_Entrega"),
+          unionEntregasHechos("Fecha_Entrega"),
+          unionEntregasHechos("Neto_Pendiente"),
+          unionEntregasHechos("Cantidad_Pendiente"),
+          unionEntregasHechos("Moneda_Global"),
+          unionEntregasHechos("ORIGEN"),
+          unionEntregasHechos("Fecha_Albaran")
+          )
+      //Nombre del vendedor
+      //el campo BEZEI de la tabla TVGRT
+      val dfTVGRT = session.table("BRONZE.TVGRT").filter(col("SPRAS")===''S'')
+
+      val dfNombreVendedor = SelectFinalVendedor.join(
+        dfTVGRT, SelectFinalVendedor.col("vendedor") === dfTVGRT.col("VKGRP")
+        , "left")
+        .select(SelectFinalVendedor("Num_Pedido"),
+          SelectFinalVendedor("Num_Factura"),
+          SelectFinalVendedor("Tipo_Factura"),
+          SelectFinalVendedor("Cliente").as("Cliente"),
+          SelectFinalVendedor("Empresa").as("Empresa"),
+          SelectFinalVendedor("Articulo"),
+          SelectFinalVendedor("Grupo_Articulo"),
+          SelectFinalVendedor("Posicion"),
+          SelectFinalVendedor("Unidades"),
+          SelectFinalVendedor("Neto"),
+          SelectFinalVendedor("NUM_CONDICION_DOCUMENTO"),
+          SelectFinalVendedor("CONDICION_PRECIO"),
+          SelectFinalVendedor("Moneda"),
+          SelectFinalVendedor("VALOR_A_COSTE_LINEA"),
+          SelectFinalVendedor("VALOR_A_PVP_LINEA"),
+          SelectFinalVendedor("Vendedor").as("Vendedor"),
+          dfTVGRT("BEZEI").as("Nombre_Vendedor"),
+          //unionEntregasHechos("Vendedor").as("Vendedor_antiguo"),
+          SelectFinalVendedor("Fecha_Creacion_Factura"),
+          SelectFinalVendedor("Fecha_Creacion_Pedido"),
+          SelectFinalVendedor("Fecha_Factura"),
+          SelectFinalVendedor("Fecha_Limite_Entrega"),
+          SelectFinalVendedor("Fecha_Entrega"),
+          SelectFinalVendedor("Neto_Pendiente"),
+          SelectFinalVendedor("Cantidad_Pendiente"),
+          SelectFinalVendedor("Moneda_Global"),
+          SelectFinalVendedor("ORIGEN"),
+          SelectFinalVendedor("Fecha_Albaran")
+          )
+
+    // MONEDA LOCAL
+    val dfT001 = session.table("BRONZE.T001")
+
+    val selectT001 = dfT001
+      .select(
+        dfT001("BUKRS").as("Empresa_T001"),
+        dfT001("WAERS").as("Moneda_Pais_T001"),
+      )
+
+    val dfJoinT001Hechos = dfNombreVendedor
+      .join(selectT001, dfNombreVendedor.col("Empresa") === selectT001.col("Empresa_T001")
+        , "left")
+      .select(
+        dfNombreVendedor("Num_Pedido"),
+        dfNombreVendedor("Num_Factura"),
+        dfNombreVendedor("Tipo_Factura"),
+        dfNombreVendedor("Empresa"),
+        dfNombreVendedor("Cliente"),
+        dfNombreVendedor("Articulo"),
+        dfNombreVendedor("Grupo_Articulo"),
+        dfNombreVendedor("Posicion"),
+        dfNombreVendedor("Unidades"),
+        dfNombreVendedor("Neto").as("Neto"),
+        dfNombreVendedor("Neto_Pendiente"),
+        dfNombreVendedor("Cantidad_Pendiente"),
+        dfNombreVendedor("NUM_CONDICION_DOCUMENTO"),
+        dfNombreVendedor("CONDICION_PRECIO").as("Tipo_Documento"), //campo añadido
+        dfNombreVendedor("Moneda"),
+        selectT001("Moneda_Pais_T001").as("MONEDA_PAIS"),
+        dfNombreVendedor("Moneda_Global"),
+        dfNombreVendedor("VALOR_A_COSTE_LINEA"),
+        dfNombreVendedor("VALOR_A_PVP_LINEA"),
+        dfNombreVendedor("Fecha_Creacion_Factura"),
+        dfNombreVendedor("Fecha_Creacion_Pedido"),
+        dfNombreVendedor("Fecha_Factura"),
+        dfNombreVendedor("Fecha_Limite_Entrega"),
+        dfNombreVendedor("Vendedor"),
+        dfNombreVendedor("Nombre_Vendedor"),
+        dfNombreVendedor("Fecha_Entrega"),
+        dfNombreVendedor("ORIGEN"),
+        dfNombreVendedor("Fecha_Albaran")
+        )
+      .withColumn("KEY_LOCAL",
+        concat(col("Moneda"), col("MONEDA_PAIS"),
+          when(is_null(col("Fecha_Factura")), col("Fecha_Creacion_Pedido")).otherwise(col("Fecha_Factura"))))
+      .withColumn("KEY_GLOBAL", concat(col("Moneda"), col("Moneda_Global"),
+        when(is_null(col("Fecha_Factura")), col("Fecha_Creacion_Pedido")).otherwise(col("Fecha_Factura"))))
+      .withColumn("KEY_PPTO", concat(col("Cliente"), col("Empresa"),
+        substring(col("Fecha_Factura"), lit("1"), lit("6"))))
+      .withColumn("CTRL_AUDITORIA", current_timestamp())
+
+      //ya no hace falta
+
+    //val dfJoinFechaEntregaNull = dfJoinT001Hechos
+    //  .withColumn("Cliente", when(length(col("Cliente")) < 10 && col("Origen") === "HISTORICO",
+    //    lpad(col("Cliente"), lit(10), lit("0"))).otherwise(col("Cliente")))
+
+
+    val gbJoinT001 = dfJoinT001Hechos.groupBy(
+      "Num_Pedido",
+      "Num_Factura",
+      "Tipo_Factura",
+      "Empresa",
+      "Cliente",
+      "Articulo",
+      "Grupo_Articulo",
+      "Posicion",
+      "Unidades",
+      "Neto",
+      "Neto_Pendiente",
+      "Cantidad_Pendiente",
+      "NUM_CONDICION_DOCUMENTO",
+      "Tipo_Documento",
+      "Moneda",
+      "MONEDA_PAIS",
+      "Moneda_Global",
+      "VALOR_A_COSTE_LINEA",
+      "VALOR_A_PVP_LINEA",
+      "Fecha_Creacion_Factura",
+      "Fecha_Creacion_Pedido",
+      "Fecha_Factura",
+      "Fecha_Limite_Entrega",
+      "Vendedor",
+      "Nombre_Vendedor",
+      "Fecha_Entrega",
+      "Origen",
+      "Fecha_Albaran"
+      )
+      .agg(max(col("CTRL_AUDITORIA")).as("CTRL_AUDITORIA"))
+
+      //------------- FACTURA Y TIPO DE CAMBIO ANTERIOR ------
+
+      // seleccionamos la información necesaria de la VBFA
+      val dfVBFA = session.table("BRONZE.VBFA").filter(col("VBTYP_V")===''P'' || col("VBTYP_V")===''M'' || col("VBTYP_V")===''O'')
+        .select(col("vbelv"),col("vbeln")).distinct()
+
+      //seleccionamos la infromación necesaria de la VBRK
+      val dfVBRKanterior = session.table("BRONZE.VBRK").select(col("FKART"), col("vbeln"), col("erdat"), col("erzet"))
+
+      //Conseguimos el tipo de factura (FKART) anterior
+      val dfJoinVBRKanterior = dfVBRKanterior
+        .join(dfVBFA, dfVBFA.col("vbelv") === dfVBRKanterior.col("vbeln")
+          , "inner")
+        .select(
+          dfVBFA("vbelv").as("vbeln_anterior"),
+          dfVBFA("vbeln").as("vbeln_actual"),
+          dfVBRKanterior("FKART").as("FKART_anterior"),
+          dfVBRKanterior("erdat").as("erdat"),
+          dfVBRKanterior("erzet").as("erzet")
+        ).withColumn("fecha_creacion", to_timestamp(concat(col("erdat"), col("erzet")),lit("YYYYMMDDHH24MISS"))).distinct()
+
+      //cogemos la última fecha de creación
+      val dfTipoFacturaFechaUlt = dfJoinVBRKanterior.groupBy("vbeln_actual")
+        .agg(max(col("fecha_creacion")).as("fecha_creacion"))
+
+      //cogemos la factura anterior con última fecha de creación
+      val dfJoinVBRKanteriorInner = dfJoinVBRKanterior
+        .join(dfTipoFacturaFechaUlt, dfTipoFacturaFechaUlt.col("vbeln_actual") === dfJoinVBRKanterior.col("vbeln_actual")
+                                      && dfTipoFacturaFechaUlt.col("fecha_creacion") === dfJoinVBRKanterior.col("fecha_creacion")
+          , "inner")
+        .select(
+          dfJoinVBRKanterior("vbeln_anterior").as("vbeln_anterior"),
+          dfJoinVBRKanterior("vbeln_actual").as("vbeln_actual"),
+          dfJoinVBRKanterior("FKART_anterior").as("FKART_anterior"),
+        )
+
+      //añadimos la información a la tabla a escribir
+      val dfFacturaAnterior = gbJoinT001.join(dfJoinVBRKanteriorInner, dfJoinVBRKanteriorInner.col("vbeln_actual") === gbJoinT001.col("Num_Factura")
+        , "left").select(
+        gbJoinT001("Num_Pedido"),
+        gbJoinT001("Num_Factura").as("Num_Factura"),
+        gbJoinT001("Tipo_Factura"),
+        gbJoinT001("Empresa"),
+        gbJoinT001("Cliente"),
+        gbJoinT001("Articulo"),
+        gbJoinT001("Grupo_Articulo"),
+        gbJoinT001("Posicion"),
+        gbJoinT001("Unidades"),
+        gbJoinT001("Neto"),
+        gbJoinT001("Neto_Pendiente"),
+        gbJoinT001("Cantidad_Pendiente"),
+        gbJoinT001("NUM_CONDICION_DOCUMENTO"),
+        gbJoinT001("Tipo_Documento"),
+        gbJoinT001("Moneda"),
+        gbJoinT001("MONEDA_PAIS"),
+        gbJoinT001("Moneda_Global"),
+        gbJoinT001("VALOR_A_COSTE_LINEA"),
+        gbJoinT001("VALOR_A_PVP_LINEA"),
+        gbJoinT001("Fecha_Creacion_Factura"),
+        gbJoinT001("Fecha_Creacion_Pedido"),
+        gbJoinT001("Fecha_Factura"),
+        gbJoinT001("Fecha_Limite_Entrega"),
+        gbJoinT001("Vendedor"),
+        gbJoinT001("Nombre_Vendedor"),
+        gbJoinT001("Fecha_Entrega"),
+        gbJoinT001("Origen"),
+        gbJoinT001("Fecha_Albaran"),
+        dfJoinVBRKanteriorInner("vbeln_anterior").as("Num_Factura_anterior"),
+        dfJoinVBRKanteriorInner("FKART_anterior").as("Tipo_Factura_anterior")
+      )
+
+      dfFacturaAnterior.write.mode(SaveMode.Append).saveAsTable("DWH_CORPORATIVO.SILVER.S_COSTES_NIVEL_PEDIDO")
+
+    
+    return "Success!"
+  }
+}
+';
